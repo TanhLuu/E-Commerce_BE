@@ -1,0 +1,173 @@
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- =========================
+-- USERS
+-- =========================
+CREATE TABLE users (
+    id UUID PRIMARY KEY,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    full_name VARCHAR(255) NOT NULL,
+    role VARCHAR(50) NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL
+);
+
+-- =========================
+-- CATEGORY
+-- =========================
+CREATE TABLE category (
+    id UUID PRIMARY KEY,
+    name VARCHAR(255) UNIQUE NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL
+);
+
+-- =========================
+-- PRODUCT
+-- =========================
+CREATE TABLE product (
+    id UUID PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    price NUMERIC(15,2) NOT NULL,
+    stock INT NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    category_id UUID NOT NULL,
+
+    CONSTRAINT fk_product_category
+        FOREIGN KEY (category_id) REFERENCES category(id)
+);
+
+-- =========================
+-- PRODUCT IMAGE
+-- =========================
+CREATE TABLE product_image (
+    id UUID PRIMARY KEY,
+    product_id UUID NOT NULL,
+    image_url TEXT NOT NULL,
+    is_primary BOOLEAN NOT NULL,
+
+    CONSTRAINT fk_product_image_product
+        FOREIGN KEY (product_id) REFERENCES product(id)
+);
+
+-- =========================
+-- CART
+-- =========================
+CREATE TABLE cart (
+    id UUID PRIMARY KEY,
+    customer_id UUID UNIQUE NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+
+    CONSTRAINT fk_cart_customer
+        FOREIGN KEY (customer_id) REFERENCES users(id)
+);
+
+-- =========================
+-- CART ITEM
+-- =========================
+CREATE TABLE cart_item (
+    id UUID PRIMARY KEY,
+    cart_id UUID NOT NULL,
+    product_id UUID NOT NULL,
+    quantity INT NOT NULL,
+
+    CONSTRAINT fk_cart_item_cart
+        FOREIGN KEY (cart_id) REFERENCES cart(id),
+
+    CONSTRAINT fk_cart_item_product
+        FOREIGN KEY (product_id) REFERENCES product(id),
+
+    CONSTRAINT uq_cart_product UNIQUE (cart_id, product_id)
+);
+
+-- =========================
+-- ORDERS
+-- =========================
+CREATE TABLE orders (
+    id UUID PRIMARY KEY,
+    customer_id UUID NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    total_amount NUMERIC(15,2) NOT NULL,
+    address TEXT NOT NULL,
+    phone_number VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+
+    CONSTRAINT fk_order_customer
+        FOREIGN KEY (customer_id) REFERENCES users(id)
+);
+
+-- =========================
+-- ORDER ITEM
+-- =========================
+CREATE TABLE order_item (
+    id UUID PRIMARY KEY,
+    order_id UUID NOT NULL,
+    product_id UUID NOT NULL,
+    quantity INT NOT NULL,
+    price NUMERIC(15,2) NOT NULL,
+
+    CONSTRAINT fk_order_item_order
+        FOREIGN KEY (order_id) REFERENCES orders(id),
+
+    CONSTRAINT fk_order_item_product
+        FOREIGN KEY (product_id) REFERENCES product(id)
+);
+
+-- =========================
+-- REVIEW
+-- =========================
+CREATE TABLE review (
+    id UUID PRIMARY KEY,
+    customer_id UUID NOT NULL,
+    product_id UUID NOT NULL,
+    order_item_id UUID UNIQUE NOT NULL,
+    rating INT NOT NULL,
+    comment TEXT,
+    created_at TIMESTAMP NOT NULL,
+
+    CONSTRAINT fk_review_customer
+        FOREIGN KEY (customer_id) REFERENCES users(id),
+
+    CONSTRAINT fk_review_product
+        FOREIGN KEY (product_id) REFERENCES product(id),
+
+    CONSTRAINT fk_review_order_item
+        FOREIGN KEY (order_item_id) REFERENCES order_item(id)
+);
+
+-- =========================
+-- MESSAGE (CUSTOMER ↔ SHOP)
+-- =========================
+CREATE TABLE message (
+    id UUID PRIMARY KEY,
+    customer_id UUID NOT NULL,
+    sender_role VARCHAR(50) NOT NULL,
+    content TEXT NOT NULL,
+    is_read BOOLEAN NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+
+    CONSTRAINT fk_message_customer
+        FOREIGN KEY (customer_id) REFERENCES users(id)
+);
+
+-- =========================
+-- AUTH TOKEN
+-- =========================
+CREATE TABLE auth_token (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL,
+    access_token TEXT NOT NULL,
+    refresh_token TEXT NOT NULL,
+    access_token_expires_at TIMESTAMP NOT NULL,
+    refresh_token_expires_at TIMESTAMP NOT NULL,
+    is_revoked BOOLEAN NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+
+    CONSTRAINT fk_auth_token_user
+        FOREIGN KEY (user_id) REFERENCES users(id)
+);
