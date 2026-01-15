@@ -52,7 +52,7 @@ public class ForgotPasswordHandler : IRequestHandler<ForgotPasswordCommand>
         await _tokenRepo.SaveChangeAsync(ct);
 
         var resetLink =
-            $"https://client-app/reset-password?token={Uri.EscapeDataString(resetToken)}";
+            $"https://E-Commmerce-Fashion/reset-password?token={Uri.EscapeDataString(resetToken)}";
 
         await _emailService.SendAsync(
             user.Email,
