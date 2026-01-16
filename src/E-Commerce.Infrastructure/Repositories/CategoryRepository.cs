@@ -10,8 +10,18 @@ public class CategoryRepository : ICategoryRepository
     private readonly AppDbContext _db;
     public CategoryRepository(AppDbContext db) => _db = db;
 
+    // ADMIN / STAFF
     public async Task<IEnumerable<Category>> GetAllAsync()
-        => await _db.Categories.ToListAsync();
+        => await _db.Categories
+            .Include(x => x.Products)
+            .ToListAsync();
+
+    // CUSTOMER
+    public async Task<IEnumerable<Category>> GetActiveAsync()
+        => await _db.Categories
+            .Where(x => x.IsActive)
+            .Include(x => x.Products.Where(p => p.IsActive))
+            .ToListAsync();
 
     public Task<Category?> GetByIdAsync(Guid id)
         => _db.Categories.FindAsync(id).AsTask();
@@ -27,4 +37,8 @@ public class CategoryRepository : ICategoryRepository
 
     public Task<int> SaveChangesAsync()
         => _db.SaveChangesAsync();
+
+    public async Task<bool> ExistsByNameAsync(string name)
+        => await _db.Categories
+            .AnyAsync(x => x.Name.ToLower() == name.ToLower());
 }

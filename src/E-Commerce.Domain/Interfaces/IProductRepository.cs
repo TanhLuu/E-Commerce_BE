@@ -1,14 +1,23 @@
 ﻿using E_Commerce.Domain.Entities;
 
-namespace E_Commerce.Domain.Interfaces;
-
 public interface IProductRepository
 {
+    // Admin / Staff
     Task<IEnumerable<Product>> GetAllAsync();
+
+    // Customer
+    Task<IEnumerable<Product>> GetAllActiveAsync();
+
     Task<Product?> GetByIdAsync(Guid id);
+    Task<Product?> GetActiveByIdAsync(Guid id);
+
     Task<IEnumerable<Product>> GetByCategoryIdAsync(Guid categoryId);
+
     Task AddAsync(Product product);
     void Update(Product product);
+
+    // Hard delete
     void Remove(Product product);
+
     Task<int> SaveChangesAsync();
 }
