@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <Folder Include="Models\Products\DeleteProduct\" />
+    <Folder Include="UseCases\ProductImages\NewFolder\" />
   </ItemGroup>
 
 </Project>
