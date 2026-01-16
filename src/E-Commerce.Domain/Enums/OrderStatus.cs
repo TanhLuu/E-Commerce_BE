@@ -2,10 +2,12 @@
 
 public enum OrderStatus
 {
-    Pending,
-    Processing,
-    Shipped,
-    Delivered,
-    Cancelled,
-    Completed
+    Pending,            // vừa checkout, chưa xử lý
+    AwaitingPayment,    // chờ thanh toán
+    Paid,               // đã thanh toán
+    Processing,         // đóng gói
+    Shipped,            // đang giao
+    Delivered,          // giao thành công
+    Completed,          // hoàn tất (hết khiếu nại)
+    Cancelled           // bị hủy
 }

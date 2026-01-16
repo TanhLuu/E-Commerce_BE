@@ -1,10 +1,6 @@
-﻿namespace E_Commerce.Domain.Enums;
-
-/// <summary>
-/// Phương thức thanh toán
-/// </summary>
-public enum PaymentMethod
+﻿public enum PaymentMethod
 {
-    QR = 0,
-    CARD = 1
+    QR = 0,          // QR VNPay
+    CARD = 1,        // Thẻ ATM / Visa / Master
+    BANK_TRANSFER = 2 // Số tài khoản
 }

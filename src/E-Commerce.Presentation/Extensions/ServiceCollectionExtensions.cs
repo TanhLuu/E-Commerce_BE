@@ -104,7 +104,7 @@ namespace E_Commerce.Presentation.Extensions
             services.AddScoped<IMessageRepository, MessageRepository>();
             services.AddScoped<IPaymentRepository, PaymentRepository>();
             services.AddScoped<IProductImageRepository, ProductImageRepository>();
-
+            services.AddScoped<IUnitOfWork, UnitOfWork>();
 
             // =====================================================
             // APPLICATION SERVICES

@@ -14,6 +14,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.Property(x => x.Status)
                .IsRequired()
+               .HasConversion<string>()
                .HasMaxLength(50);
 
         builder.Property(x => x.TotalAmount)
