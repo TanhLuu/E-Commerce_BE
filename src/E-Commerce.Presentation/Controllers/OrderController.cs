@@ -1,11 +1,12 @@
-﻿using MediatR;
+﻿using E_Commerce.Application.Models.Orders.Checkout;
+using E_Commerce.Application.UseCases.Orders.CancelOrder;
+using E_Commerce.Application.UseCases.Orders.Checkout;
+using E_Commerce.Application.UseCases.Orders.ViewOrderDetail;
+using E_Commerce.Application.UseCases.Orders.ViewOrders;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using E_Commerce.Application.Models.Orders.Checkout;
-using E_Commerce.Application.UseCases.Orders.Checkout;
-using E_Commerce.Application.UseCases.Orders.ViewOrders;
-using E_Commerce.Application.UseCases.Orders.ViewOrderDetail;
-using E_Commerce.Application.UseCases.Orders.CancelOrder;
+using System.Security.Claims;
 
 namespace E_Commerce.Presentation.Controllers;
 
@@ -24,7 +25,10 @@ public class OrderController : ControllerBase
     [HttpPost("checkout")]
     public async Task<IActionResult> Checkout(CheckoutRequest request)
     {
-        var customerId = Guid.Parse(User.FindFirst("id")!.Value);
+        var customerId = Guid.Parse(
+            User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? throw new UnauthorizedAccessException("UserId not found in token")
+        );
 
         var orderId = await _mediator.Send(
             new CheckoutCommand(customerId, request));
@@ -35,7 +39,10 @@ public class OrderController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetMyOrders()
     {
-        var customerId = Guid.Parse(User.FindFirst("id")!.Value);
+        var customerId = Guid.Parse(
+            User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? throw new UnauthorizedAccessException("UserId not found in token")
+        );
 
         var result = await _mediator.Send(
             new ViewOrdersQuery(customerId));

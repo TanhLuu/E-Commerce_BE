@@ -37,11 +37,16 @@ public class CheckoutHandler
                 .GetByCustomerIdAsync(request.CustomerId, ct)
                 ?? throw new Exception("Cart not found");
 
-            if (!cart.Items.Any())
-                throw new Exception("Cart is empty");
+            // 🔥 CHỈ LẤY ITEM ĐƯỢC CHỌN
+            var selectedItems = cart.Items
+                .Where(x => x.IsSelected)
+                .ToList();
+
+            if (!selectedItems.Any())
+                throw new Exception("No items selected for checkout");
 
             // 🔥 VALIDATE STOCK
-            foreach (var item in cart.Items)
+            foreach (var item in selectedItems)
             {
                 var product = await _productRepository
                     .GetActiveByIdAsync(item.ProductId)
@@ -52,6 +57,7 @@ public class CheckoutHandler
                         $"Product '{product.Name}' is out of stock");
             }
 
+            // 🔥 CREATE ORDER
             var order = new Order
             {
                 Id = Guid.NewGuid(),
@@ -63,7 +69,7 @@ public class CheckoutHandler
                 UpdatedAt = DateTime.UtcNow
             };
 
-            foreach (var item in cart.Items)
+            foreach (var item in selectedItems)
             {
                 var product = await _productRepository
                     .GetByIdAsync(item.ProductId)
@@ -87,10 +93,16 @@ public class CheckoutHandler
 
             await _orderRepository.AddAsync(order);
 
-            // 🔥 CLEAR CART
-            cart.Items.Clear();
+            // 🔥 CHỈ REMOVE ITEM ĐÃ CHECKOUT
+            foreach (var item in selectedItems)
+            {
+                cart.Items.Remove(item);
+            }
+
             cart.UpdatedAt = DateTime.UtcNow;
-            _cartRepository.Update(cart);
+
+            // ❌ KHÔNG Update(cart)
+            // EF CHANGE TRACKER TỰ XỬ LÝ
 
             await _productRepository.SaveChangesAsync();
             await _orderRepository.SaveChangesAsync();

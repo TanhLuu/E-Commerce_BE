@@ -22,18 +22,25 @@ public class ViewCartHandler
             .GetByCustomerIdAsync(request.CustomerId, ct);
 
         if (cart is null)
-            return new ViewCartResponse();
+        {
+            return new ViewCartResponse
+            {
+                Items = Enumerable.Empty<ViewCartItemResponse>()
+            };
+        }
 
         return new ViewCartResponse
         {
             CartId = cart.Id,
+
             Items = cart.Items.Select(x => new ViewCartItemResponse
             {
-                CartItemId = x.Id,
+                CartItemId = x.Id,                 
                 ProductId = x.ProductId,
                 ProductName = x.Product.Name,
                 Price = x.Product.Price,
-                Quantity = x.Quantity
+                Quantity = x.Quantity,
+                IsSelected = x.IsSelected          
             })
         };
     }
