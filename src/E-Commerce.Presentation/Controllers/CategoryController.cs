@@ -23,8 +23,11 @@ public class CategoryController : ControllerBase
         _mediator = mediator;
     }
 
+    /// <summary>
+    /// Admin / Staff – thấy tất cả category
+    /// </summary>
+    [Authorize(Roles = "Admin,Staff")]
     [HttpGet]
-    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll()
     {
         var result = await _mediator.Send(
@@ -32,6 +35,20 @@ public class CategoryController : ControllerBase
 
         return Ok(result);
     }
+
+    /// <summary>
+    /// Customer – chỉ thấy category đang active
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet("active")]
+    public async Task<IActionResult> GetActiveCategories()
+    {
+        var result = await _mediator.Send(
+            new ReadActiveCategoriesQuery());
+
+        return Ok(result);
+    }
+
 
     [Authorize(Roles = "Admin")]
     [HttpPost]

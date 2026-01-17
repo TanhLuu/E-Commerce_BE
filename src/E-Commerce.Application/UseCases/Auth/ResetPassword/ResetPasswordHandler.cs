@@ -17,18 +17,17 @@ public class ResetPasswordHandler : IRequestHandler<ResetPasswordCommand>
     }
 
     public async Task Handle(
-        ResetPasswordCommand request,
-        CancellationToken ct)
+    ResetPasswordCommand request,
+    CancellationToken ct)
     {
         var tokenEntity =
             await _tokenRepo.GetRefreshTokenAsync(request.Token, ct);
 
         if (tokenEntity == null ||
-            tokenEntity.IsRevoked ||
             tokenEntity.RefreshTokenExpiresAt < DateTime.UtcNow)
             throw new UnauthorizedAccessException("Reset token không hợp lệ");
 
-        var user = await _userRepo.GetByIdAsync(tokenEntity.UserId, ct)
+        var user = tokenEntity.User
             ?? throw new UnauthorizedAccessException();
 
         // 🔐 Update password
@@ -48,4 +47,5 @@ public class ResetPasswordHandler : IRequestHandler<ResetPasswordCommand>
 
         await _tokenRepo.SaveChangeAsync(ct);
     }
+
 }
