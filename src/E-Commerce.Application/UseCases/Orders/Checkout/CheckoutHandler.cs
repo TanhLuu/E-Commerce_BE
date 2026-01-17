@@ -1,7 +1,7 @@
-﻿using MediatR;
-using E_Commerce.Domain.Entities;
+﻿using E_Commerce.Domain.Entities;
 using E_Commerce.Domain.Enums;
 using E_Commerce.Domain.Interfaces;
+using MediatR;
 
 namespace E_Commerce.Application.UseCases.Orders.Checkout;
 
@@ -75,7 +75,6 @@ public class CheckoutHandler
                     .GetByIdAsync(item.ProductId)
                     ?? throw new Exception("Product not found");
 
-                // 🔥 TRỪ STOCK
                 product.Stock -= item.Quantity;
                 _productRepository.Update(product);
 
@@ -93,16 +92,13 @@ public class CheckoutHandler
 
             await _orderRepository.AddAsync(order);
 
-            // 🔥 CHỈ REMOVE ITEM ĐÃ CHECKOUT
+            // 🔥 REMOVE CHỈ ITEM ĐÃ CHECKOUT
             foreach (var item in selectedItems)
             {
                 cart.Items.Remove(item);
             }
 
             cart.UpdatedAt = DateTime.UtcNow;
-
-            // ❌ KHÔNG Update(cart)
-            // EF CHANGE TRACKER TỰ XỬ LÝ
 
             await _productRepository.SaveChangesAsync();
             await _orderRepository.SaveChangesAsync();

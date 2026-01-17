@@ -2,6 +2,7 @@
 using E_Commerce.Infrastructure.Identity;
 using E_Commerce.Infrastructure.Seed;
 using E_Commerce.Presentation.Extensions;
+using E_Commerce.Presentation.Middlewares;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +31,11 @@ builder.Services.AddMediatR(cfg =>
 
 builder.Services.AddValidatorsFromAssembly(
     typeof(ApplicationAssemblyMarker).Assembly);
+
+builder.Services.AddTransient(
+    typeof(IPipelineBehavior<,>),
+    typeof(E_Commerce.Application.Behaviors.ValidationBehavior<,>)
+);
 
 // =====================================================
 // CORS
@@ -117,6 +123,8 @@ app.UseSwaggerUI(c =>
 });
 
 app.UseCors("AllowAll");
+
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 app.UseAuthentication();
 app.UseAuthorization();

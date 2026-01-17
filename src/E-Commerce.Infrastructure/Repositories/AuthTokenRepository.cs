@@ -13,8 +13,19 @@ public class AuthTokenRepository : IAuthTokenRepository
     public Task<AuthToken?> GetByTokenAsync(string token)
         => _db.AuthTokens.FirstOrDefaultAsync(x => x.AccessToken == token);
 
-    public Task<AuthToken?> GetRefreshTokenAsync(string token, CancellationToken ct = default)
-        => _db.AuthTokens.FirstOrDefaultAsync(x => x.RefreshToken == token, ct);
+    public async Task<AuthToken?> GetRefreshTokenAsync(
+    string token,
+    CancellationToken ct = default)
+    {
+        return await _db.AuthTokens
+            .Include(t => t.User)
+            .ThenInclude(u => u.AuthTokens)
+            .FirstOrDefaultAsync(t =>
+                t.RefreshToken == token &&
+                !t.IsRevoked,
+                ct);
+    }
+
 
     public Task<AuthToken?> GetAccessTokenByUserIdAsync(Guid userId, CancellationToken ct = default)
         => _db.AuthTokens.FirstOrDefaultAsync(x => x.UserId == userId && !x.IsRevoked, ct);
