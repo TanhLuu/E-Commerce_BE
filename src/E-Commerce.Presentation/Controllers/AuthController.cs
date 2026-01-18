@@ -114,11 +114,14 @@ public class AuthController : ControllerBase
     }
 
 
-    [AllowAnonymous] 
+    [AllowAnonymous]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword(
     [FromBody] ResetPasswordRequest request)
     {
+        if (request == null)
+            return BadRequest(new { message = "Invalid request body" });
+
         await _mediator.Send(
             new ResetPasswordCommand(
                 request.Token,
@@ -126,6 +129,7 @@ public class AuthController : ControllerBase
 
         return NoContent();
     }
+
 
 
     [Authorize]
