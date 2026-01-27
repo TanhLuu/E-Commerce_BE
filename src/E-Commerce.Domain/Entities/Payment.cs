@@ -1,6 +1,5 @@
-﻿using E_Commerce.Domain.Enums;
-
-namespace E_Commerce.Domain.Entities;
+﻿using E_Commerce.Domain.Entities;
+using E_Commerce.Domain.Enums;
 
 public class Payment
 {
@@ -12,9 +11,14 @@ public class Payment
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "VND";
 
-    // 🔥 ENUM ở CODE
     public PaymentMethod Method { get; set; }
     public PaymentStatus Status { get; set; }
+
+    // ===== PAYOS =====
+    public long OrderCode { get; set; }            // 🔥 BẮT BUỘC
+    public string? PaymentLinkId { get; set; }
+    public string? CheckoutUrl { get; set; }
+    public string? QrCode { get; set; }
 
     public string? ProviderTransactionId { get; set; }
     public DateTime? PaidAt { get; set; }

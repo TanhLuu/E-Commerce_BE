@@ -21,7 +21,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
                .HasMaxLength(10)
                .IsRequired();
 
-        // 🔥 ENUM → STRING (không dùng enum ở DB)
+        // ENUM → STRING
         builder.Property(x => x.Method)
                .HasConversion<string>()
                .HasMaxLength(50)
@@ -31,6 +31,16 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
                .HasConversion<string>()
                .HasMaxLength(50)
                .IsRequired();
+
+        // 🔥 PAYOS
+        builder.Property(x => x.PaymentLinkId)
+               .HasMaxLength(255);
+
+        builder.Property(x => x.CheckoutUrl)
+               .HasMaxLength(500);
+
+        builder.Property(x => x.QrCode)
+               .HasColumnType("text");
 
         builder.Property(x => x.ProviderTransactionId)
                .HasMaxLength(255);
@@ -44,5 +54,13 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.HasOne(x => x.Order)
                .WithMany(o => o.Payments)
                .HasForeignKey(x => x.OrderId);
+
+        builder.Property(x => x.OrderCode)
+                .IsRequired();
+
+        builder.HasIndex(x => x.OrderCode)
+               .IsUnique();
+
     }
+
 }

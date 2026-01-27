@@ -16,6 +16,12 @@ using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Text;
 using System.Security.Claims;
+using PayOS;
+using Microsoft.Extensions.Options;
+using E_Commerce.Domain.Interfaces;
+using E_Commerce.Infrastructure.Services.Payments;
+
+
 
 namespace E_Commerce.Presentation.Extensions
 {
@@ -83,6 +89,31 @@ namespace E_Commerce.Presentation.Extensions
             RoleClaimType = "role"
         };
     });
+            // =====================================================
+            // PAYOS (PAYMENT GATEWAY)
+            // =====================================================
+            services.Configure<PayOS.PayOSOptions>(
+                config.GetSection("PayOS"));
+
+            services.AddSingleton(sp =>
+            {
+                var options = sp
+                    .GetRequiredService<IOptions<PayOS.PayOSOptions>>()
+                    .Value;
+
+                if (string.IsNullOrWhiteSpace(options.ClientId) ||
+                    string.IsNullOrWhiteSpace(options.ApiKey) ||
+                    string.IsNullOrWhiteSpace(options.ChecksumKey))
+                {
+                    throw new InvalidOperationException(
+                        "PayOS configuration is missing.");
+                }
+
+                return new PayOSClient(options);
+            });
+
+            // Domain abstraction → Infrastructure implementation
+            services.AddScoped<IPaymentGateway, PayOSPaymentGateway>();
 
 
             services.AddAuthorization();

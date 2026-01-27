@@ -1,25 +1,29 @@
-﻿using MediatR;
+﻿using E_Commerce.Application.UseCases.Carts.AddToCart;
 using E_Commerce.Domain.Entities;
 using E_Commerce.Domain.Interfaces;
-
-namespace E_Commerce.Application.UseCases.Carts.AddToCart;
+using MediatR;
 
 public class AddToCartHandler : IRequestHandler<AddToCartCommand>
 {
     private readonly ICartRepository _cartRepository;
+    private readonly ICartItemRepository _cartItemRepository;
 
-    public AddToCartHandler(ICartRepository cartRepository)
+    public AddToCartHandler(
+        ICartRepository cartRepository,
+        ICartItemRepository cartItemRepository)
     {
         _cartRepository = cartRepository;
+        _cartItemRepository = cartItemRepository;
     }
 
     public async Task Handle(AddToCartCommand request, CancellationToken ct)
     {
-        // 🔹 Load cart (TRACKED)
+        if (request.Quantity <= 0)
+            throw new InvalidOperationException("Quantity must be greater than 0");
+
         var cart = await _cartRepository
             .GetByCustomerIdAsync(request.CustomerId, ct);
 
-        // 🔹 Create cart if not exists
         if (cart is null)
         {
             cart = new Cart
@@ -31,32 +35,33 @@ public class AddToCartHandler : IRequestHandler<AddToCartCommand>
             };
 
             await _cartRepository.AddAsync(cart, ct);
+            await _cartRepository.SaveChangesAsync(ct); // 🔥 SAVE TRƯỚC
         }
 
-        // 🔹 Find existing item
         var item = cart.Items
             .FirstOrDefault(x => x.ProductId == request.ProductId);
 
         if (item is null)
         {
-            // 🔹 NEW ITEM → EF sẽ INSERT
-            cart.Items.Add(new CartItem
+            // ✅ INSERT ĐÚNG CÁCH
+            var newItem = new CartItem
             {
                 Id = Guid.NewGuid(),
+                CartId = cart.Id,
                 ProductId = request.ProductId,
-                Quantity = request.Quantity
-            });
+                Quantity = request.Quantity,
+                IsSelected = true
+            };
+
+            await _cartItemRepository.AddAsync(newItem, ct);
         }
         else
         {
-            // 🔹 EXISTING ITEM → EF sẽ UPDATE
+            // ✅ UPDATE SAFE
             item.Quantity += request.Quantity;
         }
 
         cart.UpdatedAt = DateTime.UtcNow;
-
-        // ❌ TUYỆT ĐỐI KHÔNG GỌI Update(cart)
-        // EF CHANGE TRACKER TỰ LO
 
         await _cartRepository.SaveChangesAsync(ct);
     }

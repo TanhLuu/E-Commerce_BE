@@ -33,4 +33,24 @@ public class PaymentRepository : IPaymentRepository
 
     public Task SaveChangesAsync(CancellationToken ct = default)
         => _db.SaveChangesAsync(ct);
+
+    public async Task<Payment?> GetByPaymentLinkIdAsync(
+    string paymentLinkId,
+    CancellationToken ct = default)
+    {
+        return await _db.Payments
+            .FirstOrDefaultAsync(
+                x => x.PaymentLinkId == paymentLinkId,
+                ct);
+    }
+
+    public async Task<Payment?> GetByOrderCodeAsync(
+    long orderCode,
+    CancellationToken ct = default)
+    {
+        return await _db.Payments
+            .FirstOrDefaultAsync(x => x.OrderCode == orderCode, ct);
+    }
+
+
 }
