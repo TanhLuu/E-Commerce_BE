@@ -62,7 +62,7 @@ public class CheckoutHandler
             {
                 Id = Guid.NewGuid(),
                 CustomerId = request.CustomerId,
-                Status = OrderStatus.AwaitingPayment,
+                Status = OrderStatus.Pending,
                 Address = request.Request.Address,
                 PhoneNumber = request.Request.PhoneNumber,
                 CreatedAt = DateTime.UtcNow,
