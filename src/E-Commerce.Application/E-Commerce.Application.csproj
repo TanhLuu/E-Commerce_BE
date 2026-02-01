@@ -18,4 +18,9 @@
     <ProjectReference Include="..\E-Commerce.Domain\E-Commerce.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Models\Products\DeleteProduct\" />
+    <Folder Include="UseCases\ProductImages\NewFolder\" />
+  </ItemGroup>
+
 </Project>

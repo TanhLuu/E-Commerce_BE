@@ -61,7 +61,6 @@ namespace E_Commerce.Presentation.Extensions
             services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        // 🔥 BẮT BUỘC – TẮT MAP CLAIM NGẦM ĐỊNH
         options.MapInboundClaims = false;
 
         options.TokenValidationParameters = new TokenValidationParameters
@@ -80,7 +79,6 @@ namespace E_Commerce.Presentation.Extensions
 
             ClockSkew = TimeSpan.FromSeconds(30),
 
-            // 🔥 PHẢI CÓ
             NameClaimType = ClaimTypes.NameIdentifier,
             RoleClaimType = "role"
         };
@@ -103,24 +101,14 @@ namespace E_Commerce.Presentation.Extensions
             services.AddScoped<IReviewRepository, ReviewRepository>();
             services.AddScoped<IMessageRepository, MessageRepository>();
             services.AddScoped<IPaymentRepository, PaymentRepository>();
+            services.AddScoped<IProductImageRepository, ProductImageRepository>();
+            services.AddScoped<IUnitOfWork, UnitOfWork>();
 
             // =====================================================
             // APPLICATION SERVICES
             // =====================================================
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IEmailService, EmailService>();
-
-            // =====================================================
-            // MEDIATR
-            // =====================================================
-            services.AddMediatR(cfg =>
-                cfg.RegisterServicesFromAssemblyContaining<ApplicationAssemblyMarker>());
-
-            // =====================================================
-            // FLUENT VALIDATION
-            // =====================================================
-            services.AddFluentValidationAutoValidation();
-            services.AddValidatorsFromAssembly(typeof(ApplicationAssemblyMarker).Assembly);
 
             // =====================================================
             // BACKGROUND JOBS

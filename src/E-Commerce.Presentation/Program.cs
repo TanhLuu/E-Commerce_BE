@@ -2,6 +2,8 @@
 using E_Commerce.Infrastructure.Identity;
 using E_Commerce.Infrastructure.Seed;
 using E_Commerce.Presentation.Extensions;
+using E_Commerce.Presentation.Middlewares;
+using E_Commerce.Presentation.Hubs;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -11,18 +13,18 @@ using Microsoft.OpenApi.Models;
 var builder = WebApplication.CreateBuilder(args);
 
 // =====================================================
-// CONFIGURATION – LOAD SECRETS SAFELY
+// CONFIGURATION – LOAD SECRETS
 // =====================================================
 builder.Configuration
     .AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
 
 // =====================================================
-// REGISTER SERVICES (ALL IN ONE PLACE)
+// REGISTER SERVICES (INFRA + APP)
 // =====================================================
 builder.Services.AddAppServices(builder.Configuration);
 
 // =====================================================
-// MEDIATR + FLUENT VALIDATION (APPLICATION LAYER)
+// MEDIATR + FLUENT VALIDATION
 // =====================================================
 builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(
@@ -31,15 +33,27 @@ builder.Services.AddMediatR(cfg =>
 builder.Services.AddValidatorsFromAssembly(
     typeof(ApplicationAssemblyMarker).Assembly);
 
+builder.Services.AddTransient(
+    typeof(IPipelineBehavior<,>),
+    typeof(E_Commerce.Application.Behaviors.ValidationBehavior<,>)
+);
+
 // =====================================================
-// CORS
+// SIGNALR
+// =====================================================
+builder.Services.AddSignalR();
+
+// =====================================================
+// CORS (FIX FOR BROWSER + SIGNALR)
 // =====================================================
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
-        policy.AllowAnyOrigin()
-              .AllowAnyHeader()
-              .AllowAnyMethod());
+        policy
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials()
+            .SetIsOriginAllowed(_ => true));
 });
 
 // =====================================================
@@ -53,7 +67,7 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 });
 
 // =====================================================
-// SWAGGER (ALWAYS ENABLE)
+// SWAGGER
 // =====================================================
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -90,7 +104,7 @@ builder.Services.AddSwaggerGen(c =>
 var app = builder.Build();
 
 // =====================================================
-// AUTO MIGRATION + SEED ADMIN (IAM STYLE)
+// AUTO MIGRATION + SEED
 // =====================================================
 if (!app.Environment.IsEnvironment("Testing"))
 {
@@ -108,7 +122,6 @@ if (!app.Environment.IsEnvironment("Testing"))
 // =====================================================
 // PIPELINE
 // =====================================================
-
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
@@ -116,13 +129,23 @@ app.UseSwaggerUI(c =>
     c.RoutePrefix = "swagger";
 });
 
+app.UseRouting();
+
 app.UseCors("AllowAll");
+
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
+// =====================================================
+// SIGNALR HUB
+// =====================================================
+app.MapHub<ChatHub>("/chat");
+
+// =====================================================
 app.Run();
 
 // Required for integration testing

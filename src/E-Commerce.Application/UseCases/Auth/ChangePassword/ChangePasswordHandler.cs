@@ -21,6 +21,7 @@ public class ChangePasswordHandler
         ChangePasswordCommand request,
         CancellationToken ct)
     {
+        // 🔥 BUSINESS LOGIC ONLY
         var user = await _userRepo.GetByIdAsync(request.UserId, ct)
             ?? throw new UnauthorizedAccessException();
 

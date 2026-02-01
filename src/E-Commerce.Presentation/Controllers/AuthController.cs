@@ -99,6 +99,7 @@ public class AuthController : ControllerBase
         return NoContent();
     }
 
+    [AllowAnonymous]
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword(
     [FromBody] ForgotPasswordRequest request)
@@ -112,10 +113,15 @@ public class AuthController : ControllerBase
         });
     }
 
+
+    [AllowAnonymous]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword(
-        [FromBody] ResetPasswordRequest request)
+    [FromBody] ResetPasswordRequest request)
     {
+        if (request == null)
+            return BadRequest(new { message = "Invalid request body" });
+
         await _mediator.Send(
             new ResetPasswordCommand(
                 request.Token,
@@ -123,6 +129,8 @@ public class AuthController : ControllerBase
 
         return NoContent();
     }
+
+
 
     [Authorize]
     [HttpPost("change-password")]
