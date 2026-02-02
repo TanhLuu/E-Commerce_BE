@@ -1,5 +1,7 @@
-﻿using E_Commerce.Domain.Entities;
+﻿// Domain/Entities/Payment.cs
 using E_Commerce.Domain.Enums;
+
+namespace E_Commerce.Domain.Entities;
 
 public class Payment
 {
@@ -15,7 +17,7 @@ public class Payment
     public PaymentStatus Status { get; set; }
 
     // ===== PAYOS =====
-    public long OrderCode { get; set; }            // 🔥 BẮT BUỘC
+    public long OrderCode { get; set; }
     public string? PaymentLinkId { get; set; }
     public string? CheckoutUrl { get; set; }
     public string? QrCode { get; set; }
@@ -24,4 +26,7 @@ public class Payment
     public DateTime? PaidAt { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    // 🔥 QUAN TRỌNG: AUTO CANCEL
+    public DateTime ExpiredAt { get; set; }
 }

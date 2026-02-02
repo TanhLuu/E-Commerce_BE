@@ -1,12 +1,11 @@
-﻿using E_Commerce.Domain.Entities;
-using E_Commerce.Domain.ValueObjects;
-
-namespace E_Commerce.Domain.Interfaces;
+﻿namespace E_Commerce.Domain.Interfaces;
 
 public interface IPaymentGateway
 {
-    Task<PaymentGatewayResult> CreatePaymentAsync(
-        Order order,
+    Task<(string checkoutUrl, string qrCode)> CreatePaymentAsync(
         long orderCode,
-        CancellationToken ct = default);
+        decimal amount,
+        string description);
+
+    Task<bool> VerifyPaymentAsync(long orderCode);
 }

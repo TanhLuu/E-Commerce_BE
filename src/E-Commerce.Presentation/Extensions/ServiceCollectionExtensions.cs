@@ -145,6 +145,7 @@ namespace E_Commerce.Presentation.Extensions
             // BACKGROUND JOBS
             // =====================================================
             services.AddHostedService<AuthTokenCleanupJob>();
+            services.AddHostedService<PaymentCleanupService>();
 
             return services;
         }

@@ -1,8 +1,7 @@
 ﻿using PayOS;
+using PayOS.Models;
 using PayOS.Models.V2.PaymentRequests;
-using E_Commerce.Domain.Entities;
 using E_Commerce.Domain.Interfaces;
-using E_Commerce.Domain.ValueObjects;
 
 namespace E_Commerce.Infrastructure.Services.Payments;
 
@@ -15,31 +14,28 @@ public class PayOSPaymentGateway : IPaymentGateway
         _client = client;
     }
 
-    public async Task<PaymentGatewayResult> CreatePaymentAsync(
-    Order order,
+    public async Task<(string checkoutUrl, string qrCode)> CreatePaymentAsync(
     long orderCode,
-    CancellationToken ct = default)
+    decimal amount,
+    string description)
     {
-        if (order.TotalAmount <= 0)
-            throw new InvalidOperationException("Order amount must be greater than 0");
-
         var request = new CreatePaymentLinkRequest
         {
-            OrderCode = orderCode, // 🔥 DÙNG TỪ HANDLER
-            Amount = (long)order.TotalAmount,
-            Description = order.Id.ToString()[..8], // <= 25 ký tự (PayOS rule)
-            ReturnUrl = "https://example.com/success",
-            CancelUrl = "https://example.com/cancel"
+            OrderCode = orderCode,
+            Amount = (long)amount,
+            Description = description,
+            ReturnUrl = $"http://localhost:5173/payment/success?orderCode={orderCode}",
+            CancelUrl = $"http://localhost:5173/payment/cancel?orderCode={orderCode}"
         };
 
-        var response = await _client.PaymentRequests.CreateAsync(request);
-
-        return new PaymentGatewayResult(
-            response.PaymentLinkId,
-            response.CheckoutUrl,
-            response.QrCode
-        );
+        var res = await _client.PaymentRequests.CreateAsync(request);
+        return (res.CheckoutUrl, res.QrCode);
     }
 
 
+    public async Task<bool> VerifyPaymentAsync(long orderCode)
+    {
+        var info = await _client.PaymentRequests.GetAsync(orderCode);
+        return info.Status == PaymentLinkStatus.Paid;
+    }
 }

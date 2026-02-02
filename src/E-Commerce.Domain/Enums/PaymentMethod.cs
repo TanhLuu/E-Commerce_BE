@@ -2,5 +2,6 @@
 
 public enum PaymentMethod
 {
-    PayOS = 1
+    PayOS = 1,
+    COD = 2
 }

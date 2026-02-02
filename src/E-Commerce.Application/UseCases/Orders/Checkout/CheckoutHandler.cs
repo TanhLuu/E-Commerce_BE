@@ -37,7 +37,6 @@ public class CheckoutHandler
                 .GetByCustomerIdAsync(request.CustomerId, ct)
                 ?? throw new Exception("Cart not found");
 
-            // 🔥 CHỈ LẤY ITEM ĐƯỢC CHỌN
             var selectedItems = cart.Items
                 .Where(x => x.IsSelected)
                 .ToList();
@@ -45,7 +44,7 @@ public class CheckoutHandler
             if (!selectedItems.Any())
                 throw new Exception("No items selected for checkout");
 
-            // 🔥 VALIDATE STOCK
+            // ================= VALIDATE STOCK =================
             foreach (var item in selectedItems)
             {
                 var product = await _productRepository
@@ -57,12 +56,12 @@ public class CheckoutHandler
                         $"Product '{product.Name}' is out of stock");
             }
 
-            // 🔥 CREATE ORDER
+            // ================= CREATE ORDER =================
             var order = new Order
             {
                 Id = Guid.NewGuid(),
                 CustomerId = request.CustomerId,
-                Status = OrderStatus.Pending,
+                Status = OrderStatus.Pending, // 🔥 MẶC ĐỊNH
                 Address = request.Request.Address,
                 PhoneNumber = request.Request.PhoneNumber,
                 CreatedAt = DateTime.UtcNow,
@@ -92,7 +91,7 @@ public class CheckoutHandler
 
             await _orderRepository.AddAsync(order);
 
-            // 🔥 REMOVE CHỈ ITEM ĐÃ CHECKOUT
+            // ================= REMOVE CHECKED ITEMS =================
             foreach (var item in selectedItems)
             {
                 cart.Items.Remove(item);

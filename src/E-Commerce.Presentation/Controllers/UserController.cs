@@ -2,6 +2,7 @@
 using E_Commerce.Application.Models.Users.UpdateUser;
 using E_Commerce.Application.UseCases.Users.CreateUser;
 using E_Commerce.Application.UseCases.Users.ReadAllUser;
+using E_Commerce.Application.UseCases.Users.ReadMyProfile;
 using E_Commerce.Application.UseCases.Users.ToggleActive;
 using E_Commerce.Application.UseCases.Users.UpdateUser;
 using MediatR;
@@ -158,5 +159,27 @@ public class UserController : ControllerBase
 
         return NoContent();
     }
+
+
+    /// <summary>
+    /// Get my own profile
+    /// </summary>
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<IActionResult> GetMyProfile()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+
+        if (userIdClaim == null)
+            return Unauthorized("Token không hợp lệ");
+
+        var userId = Guid.Parse(userIdClaim.Value);
+
+        var result = await _mediator.Send(
+            new ReadMyProfileQuery(userId));
+
+        return Ok(result);
+    }
+
 
 }

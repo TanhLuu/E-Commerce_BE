@@ -1,4 +1,5 @@
 ﻿using E_Commerce.Domain.Entities;
+using E_Commerce.Domain.Enums;
 using E_Commerce.Domain.Interfaces;
 using E_Commerce.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -14,16 +15,39 @@ public class PaymentRepository : IPaymentRepository
         _db = db;
     }
 
-    public async Task AddAsync(Payment payment, CancellationToken ct = default)
-    {
-        await _db.Payments.AddAsync(payment, ct);
-    }
+    public Task<Payment?> GetByIdAsync(Guid paymentId, CancellationToken ct = default)
+        => _db.Payments
+            .Include(x => x.Order)
+            .FirstOrDefaultAsync(x => x.Id == paymentId, ct);
 
-    public async Task<Payment?> GetByOrderIdAsync(Guid orderId, CancellationToken ct = default)
-    {
-        return await _db.Payments
+    public Task<Payment?> GetByOrderIdAsync(Guid orderId, CancellationToken ct = default)
+        => _db.Payments
+            .Include(x => x.Order)
             .FirstOrDefaultAsync(x => x.OrderId == orderId, ct);
-    }
+
+    public Task<List<Payment>> GetByCustomerIdAsync(Guid customerId, CancellationToken ct = default)
+        => _db.Payments
+            .Include(x => x.Order)
+            .Where(x => x.Order.CustomerId == customerId)
+            .OrderByDescending(x => x.CreatedAt)
+            .ToListAsync(ct);
+
+    public Task<List<Payment>> GetAllAsync(CancellationToken ct = default)
+        => _db.Payments
+            .Include(x => x.Order)
+            .OrderByDescending(x => x.CreatedAt)
+            .ToListAsync(ct);
+
+    public Task<List<Payment>> GetExpiredPendingAsync(DateTime now, CancellationToken ct = default)
+        => _db.Payments
+            .Include(x => x.Order)
+            .Where(x =>
+                x.Status == PaymentStatus.Pending &&
+                x.ExpiredAt <= now)
+            .ToListAsync(ct);
+
+    public async Task AddAsync(Payment payment, CancellationToken ct = default)
+        => await _db.Payments.AddAsync(payment, ct);
 
     public Task UpdateAsync(Payment payment)
     {
@@ -34,23 +58,11 @@ public class PaymentRepository : IPaymentRepository
     public Task SaveChangesAsync(CancellationToken ct = default)
         => _db.SaveChangesAsync(ct);
 
-    public async Task<Payment?> GetByPaymentLinkIdAsync(
-    string paymentLinkId,
-    CancellationToken ct = default)
-    {
-        return await _db.Payments
-            .FirstOrDefaultAsync(
-                x => x.PaymentLinkId == paymentLinkId,
-                ct);
-    }
-
-    public async Task<Payment?> GetByOrderCodeAsync(
+    public Task<Payment?> GetByOrderCodeAsync(
     long orderCode,
     CancellationToken ct = default)
-    {
-        return await _db.Payments
-            .FirstOrDefaultAsync(x => x.OrderCode == orderCode, ct);
-    }
-
+    => _db.Payments
+        .Include(x => x.Order)
+        .FirstOrDefaultAsync(x => x.OrderCode == orderCode, ct);
 
 }
