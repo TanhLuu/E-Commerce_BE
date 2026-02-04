@@ -18,10 +18,14 @@ public class AppDbContext : DbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Review> Reviews => Set<Review>();
+
+    // ===== CHAT =====
+    public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<Message> Messages => Set<Message>();
+
+    // ===== OTHER =====
     public DbSet<AuthToken> AuthTokens => Set<AuthToken>();
     public DbSet<Payment> Payments => Set<Payment>();
-
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

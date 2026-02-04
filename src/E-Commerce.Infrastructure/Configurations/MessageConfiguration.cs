@@ -16,14 +16,23 @@ public class MessageConfiguration : IEntityTypeConfiguration<Message>
                .IsRequired()
                .HasMaxLength(50);
 
+        builder.Property(x => x.Content)
+               .IsRequired()
+               .HasColumnType("text");
+
         builder.Property(x => x.IsRead)
                .IsRequired();
 
         builder.Property(x => x.CreatedAt)
+               .IsRequired()
                .HasColumnType("timestamp with time zone");
 
-        builder.HasOne(x => x.Customer)
+        builder.HasOne(x => x.Conversation)
                .WithMany(x => x.Messages)
-               .HasForeignKey(x => x.CustomerId);
+               .HasForeignKey(x => x.ConversationId)
+               .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(x => x.ConversationId);
+        builder.HasIndex(x => new { x.ConversationId, x.IsRead });
     }
 }

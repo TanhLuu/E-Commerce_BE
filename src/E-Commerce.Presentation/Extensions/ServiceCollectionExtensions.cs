@@ -1,10 +1,15 @@
 ﻿using E_Commerce.Application;
+using E_Commerce.Application.Interfaces;
+using E_Commerce.Application.Services;
+using E_Commerce.Domain.Interfaces;
 using E_Commerce.Domain.Interfaces;
 using E_Commerce.Infrastructure.Identity;
 using E_Commerce.Infrastructure.Jobs;
 using E_Commerce.Infrastructure.Repositories;
 using E_Commerce.Infrastructure.Security;
 using E_Commerce.Infrastructure.Services;
+using E_Commerce.Infrastructure.Services.Payments;
+using E_Commerce.Presentation.SignalR;
 using FluentValidation;
 using FluentValidation.AspNetCore;
 using MediatR;
@@ -12,14 +17,12 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
-using System;
-using System.Text;
-using System.Security.Claims;
-using PayOS;
 using Microsoft.Extensions.Options;
-using E_Commerce.Domain.Interfaces;
-using E_Commerce.Infrastructure.Services.Payments;
+using Microsoft.IdentityModel.Tokens;
+using PayOS;
+using System;
+using System.Security.Claims;
+using System.Text;
 
 
 
@@ -88,7 +91,27 @@ namespace E_Commerce.Presentation.Extensions
             NameClaimType = ClaimTypes.NameIdentifier,
             RoleClaimType = "role"
         };
+
+        // 🔥🔥🔥 FIX QUAN TRỌNG NHẤT CHO SIGNALR
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+
+                var path = context.HttpContext.Request.Path;
+
+                if (!string.IsNullOrEmpty(accessToken) &&
+                    path.StartsWithSegments("/hubs/chat"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
     });
+
             // =====================================================
             // PAYOS (PAYMENT GATEWAY)
             // =====================================================
@@ -134,6 +157,11 @@ namespace E_Commerce.Presentation.Extensions
             services.AddScoped<IPaymentRepository, PaymentRepository>();
             services.AddScoped<IProductImageRepository, ProductImageRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
+            services.AddScoped<IConversationRepository, ConversationRepository>();
+            services.AddScoped<IChatRealtimeNotifier, ChatRealtimeNotifier>();
+            services.AddScoped<ChatService>();
+
+
 
             // =====================================================
             // APPLICATION SERVICES
@@ -146,6 +174,11 @@ namespace E_Commerce.Presentation.Extensions
             // =====================================================
             services.AddHostedService<AuthTokenCleanupJob>();
             services.AddHostedService<PaymentCleanupService>();
+            services.AddSingleton<OnlineUserTracker>();
+
+            services.AddScoped<IOnlineStaffProvider, OnlineStaffProvider>();
+            services.AddScoped<IConversationRealtimeNotifier, ConversationRealtimeNotifier>();
+
 
             return services;
         }

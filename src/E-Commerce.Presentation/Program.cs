@@ -2,12 +2,17 @@
 using E_Commerce.Infrastructure.Identity;
 using E_Commerce.Infrastructure.Seed;
 using E_Commerce.Presentation.Extensions;
+using E_Commerce.Presentation.Hubs;
 using E_Commerce.Presentation.Middlewares;
+using E_Commerce.Presentation.SignalR;
 using FluentValidation;
 using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,19 +23,19 @@ builder.Configuration
     .AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
 
 // =====================================================
-// REGISTER SERVICES (ALL IN ONE PLACE)
+// REGISTER SERVICES
 // =====================================================
 builder.Services.AddAppServices(builder.Configuration);
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IUserIdProvider, NameIdentifierUserIdProvider>();
 
 // =====================================================
-// MEDIATR + FLUENT VALIDATION (APPLICATION LAYER)
+// MEDIATR + FLUENT VALIDATION
 // =====================================================
 builder.Services.AddMediatR(cfg =>
-    cfg.RegisterServicesFromAssembly(
-        typeof(ApplicationAssemblyMarker).Assembly));
+    cfg.RegisterServicesFromAssembly(typeof(ApplicationAssemblyMarker).Assembly));
 
-builder.Services.AddValidatorsFromAssembly(
-    typeof(ApplicationAssemblyMarker).Assembly);
+builder.Services.AddValidatorsFromAssembly(typeof(ApplicationAssemblyMarker).Assembly);
 
 builder.Services.AddTransient(
     typeof(IPipelineBehavior<,>),
@@ -38,14 +43,18 @@ builder.Services.AddTransient(
 );
 
 // =====================================================
-// CORS
+// CORS (ONLY ONE – SIGNALR COMPATIBLE)
 // =====================================================
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
-        policy.AllowAnyOrigin()
-              .AllowAnyHeader()
-              .AllowAnyMethod());
+    options.AddPolicy("AllowFrontend", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
 });
 
 // =====================================================
@@ -59,7 +68,7 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 });
 
 // =====================================================
-// SWAGGER (ALWAYS ENABLE)
+// SWAGGER
 // =====================================================
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -96,7 +105,7 @@ builder.Services.AddSwaggerGen(c =>
 var app = builder.Build();
 
 // =====================================================
-// AUTO MIGRATION + SEED ADMIN (IAM STYLE)
+// AUTO MIGRATION + SEED
 // =====================================================
 if (!app.Environment.IsEnvironment("Testing"))
 {
@@ -110,9 +119,8 @@ if (!app.Environment.IsEnvironment("Testing"))
     db.Database.Migrate();
     await DbSeeder.SeedAsync(db, logger);
 }
-
 // =====================================================
-// PIPELINE
+// PIPELINE (ORDER IS CRITICAL)
 // =====================================================
 
 app.UseSwagger();
@@ -122,7 +130,9 @@ app.UseSwaggerUI(c =>
     c.RoutePrefix = "swagger";
 });
 
-app.UseCors("AllowAll");
+app.UseRouting();
+
+app.UseCors("AllowFrontend");
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
@@ -130,8 +140,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<ChatHub>("/hubs/chat");
 
 app.Run();
 
-// Required for integration testing
 public partial class Program { }
