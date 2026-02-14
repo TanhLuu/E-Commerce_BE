@@ -32,6 +32,7 @@ public class ViewOrderDetailHandler
             CreatedAt = order.CreatedAt,
             Items = order.Items.Select(x => new OrderItemResponse
             {
+                OrderItemId = x.Id,
                 ProductId = x.ProductId,
                 ProductName = x.Product.Name,
                 Price = x.Price,
