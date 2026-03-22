@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using E_Commerce.Application.Common.Errors;
 using System.Net;
 using System.Text.Json;
 
@@ -39,6 +40,22 @@ public class ExceptionHandlingMiddleware
             {
                 message = "Validation failed",
                 errors
+            };
+
+            await context.Response.WriteAsync(
+                JsonSerializer.Serialize(response));
+        }
+        catch (AppException ex)
+        {
+            _logger.LogWarning(ex, "Application error occurred: {ErrorCode}", ex.ErrorCode);
+
+            context.Response.StatusCode = (int)ex.StatusCode;
+            context.Response.ContentType = "application/json";
+
+            var response = new
+            {
+                errorCode = ex.ErrorCode,
+                message = ex.Message
             };
 
             await context.Response.WriteAsync(

@@ -3,6 +3,8 @@ using E_Commerce.Domain.Enums;
 using E_Commerce.Domain.Entities;
 using E_Commerce.Domain.Interfaces;
 using E_Commerce.Application.Models.Payments;
+using E_Commerce.Application.Common.Errors;
+using System.Net;
 
 namespace E_Commerce.Application.UseCases.Payments.CreatePayOSPayment;
 
@@ -28,10 +30,16 @@ public class CreatePayOSPaymentHandler
         CancellationToken ct)
     {
         var order = await _orderRepo.GetByIdAsync(request.OrderId)
-            ?? throw new Exception("Order not found");
+            ?? throw new AppException(
+                AppErrorCode.OrderNotFound,
+                "Order not found",
+                HttpStatusCode.NotFound);
 
         if (order.Status != OrderStatus.Pending)
-            throw new Exception("Order invalid status");
+            throw new AppException(
+                AppErrorCode.OrderInvalidStatus,
+                "Order invalid status",
+                HttpStatusCode.Conflict);
 
         var orderCode = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 

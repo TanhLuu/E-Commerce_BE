@@ -23,6 +23,15 @@ builder.Configuration
     .AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
 
 // =====================================================
+// NETWORKING – OPTIONAL IPV4 PREFERENCE
+// =====================================================
+var disableIpv6 = builder.Configuration.GetValue<bool?>("Networking:DisableIPv6") ?? true;
+if (disableIpv6)
+{
+    AppContext.SetSwitch("System.Net.DisableIPv6", true);
+}
+
+// =====================================================
 // REGISTER SERVICES
 // =====================================================
 builder.Services.AddAppServices(builder.Configuration);
