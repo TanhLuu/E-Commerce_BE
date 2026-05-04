@@ -8,3 +8,6 @@ public class AssignConversationCommand
 {
     public Guid ConversationId { get; set; }
 }
+
+
+
