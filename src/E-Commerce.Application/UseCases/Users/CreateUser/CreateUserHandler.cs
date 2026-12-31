@@ -1,4 +1,6 @@
-﻿using MediatR;
+﻿using System.Net;
+using MediatR;
+using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 using E_Commerce.Domain.Entities;
 using E_Commerce.Domain.Enums;
@@ -10,13 +12,19 @@ public class CreateUserHandler : IRequestHandler<CreateUserCommand>
 {
     private readonly IUserRepository _userRepo;
     private readonly IEmailService _emailService;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ILogger<CreateUserHandler> _logger;
 
     public CreateUserHandler(
         IUserRepository userRepo,
-        IEmailService emailService)
+        IEmailService emailService,
+        IUnitOfWork unitOfWork,
+        ILogger<CreateUserHandler> logger)
     {
         _userRepo = userRepo;
         _emailService = emailService;
+        _unitOfWork = unitOfWork;
+        _logger = logger;
     }
 
     public async Task Handle(
@@ -26,11 +34,8 @@ public class CreateUserHandler : IRequestHandler<CreateUserCommand>
         // =====================================================
         // CHECK DUPLICATE EMAIL
         // =====================================================
-        var exists = await _userRepo
-            .GetByEmailWithoutDecryptAsync(request.Email, ct);
-
-        if (exists != null)
-            throw new InvalidOperationException("Email đã tồn tại");
+        if (await _userRepo.EmailExistsAsync(request.Email, ct: ct))
+            throw new ConflictException("Email đã tồn tại");
 
         // =====================================================
         // DETERMINE ROLE
@@ -45,14 +50,14 @@ public class CreateUserHandler : IRequestHandler<CreateUserCommand>
         {
             var creator = await _userRepo
             .GetByIdAsync(request.CreatorUserId.Value, ct)
-            ?? throw new UnauthorizedAccessException();
+            ?? throw new ForbiddenException();
 
             if (!string.Equals(
                     creator.Role,
                     UserRole.Admin.ToString(),
                     StringComparison.OrdinalIgnoreCase))
             {
-                throw new UnauthorizedAccessException(
+                throw new ForbiddenException(
                     "Bạn không có quyền tạo tài khoản");
             }
 
@@ -81,30 +86,49 @@ public class CreateUserHandler : IRequestHandler<CreateUserCommand>
             UpdatedAt = DateTime.UtcNow
         };
 
-        await _userRepo.AddAsync(user, ct);
-        await _userRepo.SaveChangesAsync(ct);
-
         // =====================================================
-        // SEND EMAIL
+        // SAVE + SEND EMAIL
+        // The email carries the only copy of the password, so the account
+        // is kept only when the email was sent.
         // =====================================================
-        await _emailService.SendAsync(
-            request.Email,
-            "Tài khoản E-Commerce của bạn",
-            $"""
-            Xin chào {request.FullName},
+        await _unitOfWork.BeginTransactionAsync(ct);
 
-            Tài khoản của bạn đã được tạo thành công.
+        try
+        {
+            await _userRepo.AddAsync(user, ct);
+            await _userRepo.SaveChangesAsync(ct);
 
-            Thông tin đăng nhập:
-            - Email: {request.Email}
-            - Mật khẩu tạm thời: {rawPassword}
+            await _emailService.SendAsync(
+                request.Email,
+                "Tài khoản E-Commerce của bạn",
+                $"""
+                Xin chào {request.FullName},
 
-            Vui lòng đăng nhập và đổi mật khẩu ngay.
+                Tài khoản của bạn đã được tạo thành công.
 
-            --
-            E-Commerce System
-            """
-        );
+                Thông tin đăng nhập:
+                - Email: {request.Email}
+                - Mật khẩu tạm thời: {rawPassword}
+
+                Vui lòng đăng nhập và đổi mật khẩu ngay.
+
+                --
+                E-Commerce System
+                """
+            );
+
+            await _unitOfWork.CommitAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            await _unitOfWork.RollbackAsync(ct);
+            _logger.LogError(ex, "Could not create the account");
+
+            throw new AppException(
+                "ACCOUNT_NOT_CREATED",
+                "Không thể tạo tài khoản lúc này, vui lòng thử lại sau",
+                HttpStatusCode.ServiceUnavailable);
+        }
     }
 
     // =====================================================

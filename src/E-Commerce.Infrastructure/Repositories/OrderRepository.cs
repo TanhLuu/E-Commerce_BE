@@ -22,6 +22,21 @@ public class OrderRepository : IOrderRepository
                 .ThenInclude(i => i.Product)
             .FirstOrDefaultAsync(x => x.Id == id);
 
+    public async Task<Order?> GetByIdForUpdateAsync(Guid id, CancellationToken ct = default)
+    {
+        await _db.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM orders WHERE "Id" = {id} FOR UPDATE""", ct);
+
+        // Drop any copy read before the lock was taken.
+        var stale = _db.Orders.Local.FirstOrDefault(x => x.Id == id);
+        if (stale != null)
+            await _db.Entry(stale).ReloadAsync(ct);
+
+        return await _db.Orders
+            .Include(x => x.Items)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
+    }
+
     public async Task<IEnumerable<Order>> GetByCustomerIdAsync(Guid customerId)
         => await _db.Orders
             .Where(x => x.CustomerId == customerId)
@@ -67,8 +82,12 @@ public class OrderRepository : IOrderRepository
     public async Task AddAsync(Order order)
         => await _db.Orders.AddAsync(order);
 
+    // Marks only the order itself: Orders.Update would also overwrite the loaded products.
     public void Update(Order order)
-        => _db.Orders.Update(order);
+    {
+        if (_db.Entry(order).State == EntityState.Detached)
+            _db.Entry(order).State = EntityState.Modified;
+    }
 
     public Task<int> SaveChangesAsync()
         => _db.SaveChangesAsync();

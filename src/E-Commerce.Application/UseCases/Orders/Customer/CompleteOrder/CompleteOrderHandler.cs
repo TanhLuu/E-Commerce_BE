@@ -19,13 +19,13 @@ public class CompleteOrderHandler
         CancellationToken ct)
     {
         var order = await _orderRepository.GetByIdAsync(request.OrderId)
-            ?? throw new Exception("Order not found");
+            ?? throw new NotFoundException("Order not found");
 
         if (order.CustomerId != request.CustomerId)
-            throw new UnauthorizedAccessException();
+            throw new ForbiddenException();
 
         if (order.Status != OrderStatus.Delivered)
-            throw new Exception("Order must be Delivered before completing");
+            throw new ConflictException("Order must be Delivered before completing");
 
         order.Status = OrderStatus.Completed;
         order.UpdatedAt = DateTime.UtcNow;

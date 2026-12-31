@@ -25,16 +25,16 @@ public class LookupPaymentHandler
         // 1️⃣ Find payment by orderCode
         var payment = await _paymentRepository
             .GetByOrderCodeAsync(request.OrderCode, ct)
-            ?? throw new Exception("Payment not found");
+            ?? throw new NotFoundException("Payment not found");
 
         // 2️⃣ Load order
         var order = await _orderRepository
             .GetByIdAsync(payment.OrderId)
-            ?? throw new Exception("Order not found");
+            ?? throw new NotFoundException("Order not found");
 
         // 3️⃣ Ownership check (ANTI FAKE URL)
         if (order.CustomerId != request.CustomerId)
-            throw new UnauthorizedAccessException();
+            throw new ForbiddenException();
 
         // 4️⃣ Response
         return new PaymentLookupResponse

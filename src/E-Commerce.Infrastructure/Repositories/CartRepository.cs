@@ -27,9 +27,11 @@ public class CartRepository : ICartRepository
         await _db.Carts.AddAsync(cart, ct);
     }
 
+    // Marks only the cart itself: Carts.Update would also overwrite the loaded products.
     public void Update(Cart cart)
     {
-        _db.Carts.Update(cart);
+        if (_db.Entry(cart).State == EntityState.Detached)
+            _db.Entry(cart).State = EntityState.Modified;
     }
 
     public Task<int> SaveChangesAsync(CancellationToken ct = default)

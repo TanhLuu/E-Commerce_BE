@@ -1,46 +1,75 @@
-﻿// Infrastructure/Jobs/PaymentCleanupService.cs
-using E_Commerce.Domain.Enums;
+using E_Commerce.Application.Common.Errors;
+using E_Commerce.Application.Services;
 using E_Commerce.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace E_Commerce.Infrastructure.Jobs;
 
+/// <summary>Cancels orders whose online payment expired and returns their items to stock.</summary>
 public class PaymentCleanupService : BackgroundService
 {
-    private readonly IServiceScopeFactory _scopeFactory;
+    private static readonly TimeSpan RunInterval = TimeSpan.FromMinutes(1);
 
-    public PaymentCleanupService(IServiceScopeFactory scopeFactory)
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<PaymentCleanupService> _logger;
+
+    public PaymentCleanupService(
+        IServiceScopeFactory scopeFactory,
+        ILogger<PaymentCleanupService> logger)
     {
         _scopeFactory = scopeFactory;
+        _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(
-        CancellationToken stoppingToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        using var timer = new PeriodicTimer(RunInterval);
+
+        do
         {
+            try
+            {
+                await RunOnceAsync(stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Payment cleanup failed; it runs again in {Interval}", RunInterval);
+            }
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    public async Task RunOnceAsync(CancellationToken ct)
+    {
+        List<Guid> orderIds;
+
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            var expired = await scope.ServiceProvider
+                .GetRequiredService<IPaymentRepository>()
+                .GetExpiredPendingAsync(DateTime.UtcNow, ct);
+
+            orderIds = expired.Select(x => x.OrderId).Distinct().ToList();
+        }
+
+        foreach (var orderId in orderIds)
+        {
+            // One scope per order: a failure must not leave tracked changes behind for the next one.
             using var scope = _scopeFactory.CreateScope();
 
-            var paymentRepo =
-                scope.ServiceProvider.GetRequiredService<IPaymentRepository>();
-            var orderRepo =
-                scope.ServiceProvider.GetRequiredService<IOrderRepository>();
-
-            var expired =
-                await paymentRepo.GetExpiredPendingAsync(
-                    DateTime.UtcNow, stoppingToken);
-
-            foreach (var payment in expired)
+            try
             {
-                payment.Status = PaymentStatus.Cancelled;
-                payment.Order.Status = OrderStatus.Cancelled;
+                await scope.ServiceProvider
+                    .GetRequiredService<OrderPaymentService>()
+                    .CancelOrderAsync(orderId, "Payment expired", ct);
             }
-
-            await paymentRepo.SaveChangesAsync(stoppingToken);
-            await orderRepo.SaveChangesAsync();
-
-            await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+            catch (AppException ex)
+            {
+                // Paid at the last moment, or PayOS is unreachable and the next run tries again.
+                _logger.LogWarning(ex, "Order {OrderId} with an expired payment was not cancelled", orderId);
+            }
         }
     }
 }

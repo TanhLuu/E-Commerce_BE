@@ -20,7 +20,10 @@ public class ViewOrderDetailHandler
     {
         var order = await _orderRepository
             .GetByIdAsync(request.OrderId)
-            ?? throw new Exception("Order not found");
+            ?? throw new NotFoundException("Order not found");
+
+        if (request.CustomerId is not null && order.CustomerId != request.CustomerId)
+            throw new NotFoundException("Order not found");
 
         return new OrderDetailResponse
         {

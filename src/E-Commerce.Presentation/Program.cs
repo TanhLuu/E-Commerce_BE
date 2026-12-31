@@ -8,10 +8,10 @@ using E_Commerce.Presentation.SignalR;
 using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
+using System.Threading.RateLimiting;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,8 +19,12 @@ var builder = WebApplication.CreateBuilder(args);
 // =====================================================
 // CONFIGURATION – LOAD SECRETS SAFELY
 // =====================================================
-builder.Configuration
-    .AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
+// Local file for development (ignored by git). Elsewhere use environment variables.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration
+        .AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
+}
 
 // =====================================================
 // NETWORKING – OPTIONAL IPV4 PREFERENCE
@@ -54,12 +58,16 @@ builder.Services.AddTransient(
 // =====================================================
 // CORS (ONLY ONE – SIGNALR COMPATIBLE)
 // =====================================================
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>() ?? Array.Empty<string>();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
         policy
-            .WithOrigins("http://localhost:5173")
+            .WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -69,11 +77,27 @@ builder.Services.AddCors(options =>
 // =====================================================
 // CONTROLLERS
 // =====================================================
-builder.Services.AddControllers();
-
-builder.Services.Configure<ApiBehaviorOptions>(options =>
+builder.Services.AddControllers(options =>
 {
-    options.SuppressModelStateInvalidFilter = true;
+    // FluentValidation reports missing fields with its own messages.
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+});
+
+// =====================================================
+// RATE LIMITING – PASSWORD GUESSING AND EMAIL FLOODING
+// =====================================================
+var authRequestsPerMinute = builder.Configuration.GetValue("RateLimiting:AuthPerMinute", 10);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = authRequestsPerMinute,
+            Window = TimeSpan.FromMinutes(1)
+        }));
 });
 
 // =====================================================
@@ -116,7 +140,6 @@ var app = builder.Build();
 // =====================================================
 // AUTO MIGRATION + SEED
 // =====================================================
-if (!app.Environment.IsEnvironment("Testing"))
 {
     using var scope = app.Services.CreateScope();
 
@@ -125,25 +148,34 @@ if (!app.Environment.IsEnvironment("Testing"))
         .GetRequiredService<ILoggerFactory>()
         .CreateLogger("DbSeeder");
 
-    db.Database.Migrate();
-    await DbSeeder.SeedAsync(db, logger);
+    await db.Database.MigrateAsync();
+    await DbSeeder.SeedAdminAsync(
+        db,
+        app.Configuration["SeedAdmin:Email"],
+        app.Configuration["SeedAdmin:Password"],
+        logger);
 }
 // =====================================================
 // PIPELINE (ORDER IS CRITICAL)
 // =====================================================
 
-app.UseSwagger();
-app.UseSwaggerUI(c =>
+if (app.Environment.IsDevelopment())
 {
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "E-Commerce API v1");
-    c.RoutePrefix = "swagger";
-});
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "E-Commerce API v1");
+        c.RoutePrefix = "swagger";
+    });
+}
 
 app.UseRouting();
 
 app.UseCors("AllowFrontend");
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

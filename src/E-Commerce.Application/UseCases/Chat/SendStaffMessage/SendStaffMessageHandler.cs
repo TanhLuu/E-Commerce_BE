@@ -33,16 +33,16 @@ public class SendStaffMessageHandler
             await _conversationRepo.GetByIdAsync(request.ConversationId);
 
         if (conversation == null)
-            throw new KeyNotFoundException("Conversation not found.");
+            throw new NotFoundException("Conversation not found.");
 
         // 2️⃣ Conversation có thuộc staff/admin này không?
         if (conversation.AssignedStaffId != request.StaffId)
-            throw new UnauthorizedAccessException(
+            throw new ForbiddenException(
                 "You are not assigned to this conversation.");
 
         // 3️⃣ Conversation còn Open?
         if (conversation.Status == ConversationStatus.Closed)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Conversation is closed.");
 
         // 4️⃣ Tạo message

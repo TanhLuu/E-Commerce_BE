@@ -7,4 +7,6 @@ public class ViewMessagesQuery
     : IRequest<IEnumerable<ViewMessageResponse>>
 {
     public Guid ConversationId { get; set; }
+    public Guid RequestUserId { get; set; }
+    public string Role { get; set; } = null!;
 }

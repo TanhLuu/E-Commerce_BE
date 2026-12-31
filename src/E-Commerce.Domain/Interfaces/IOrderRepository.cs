@@ -6,6 +6,9 @@ public interface IOrderRepository
 {
     // CUSTOMER
     Task<Order?> GetByIdAsync(Guid id);
+
+    /// <summary>Locks the order row until the current transaction ends, then loads it.</summary>
+    Task<Order?> GetByIdForUpdateAsync(Guid id, CancellationToken ct = default);
     Task<IEnumerable<Order>> GetByCustomerIdAsync(Guid customerId);
 
     // ADMIN

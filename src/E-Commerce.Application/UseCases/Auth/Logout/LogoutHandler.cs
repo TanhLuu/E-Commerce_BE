@@ -1,4 +1,5 @@
-﻿using MediatR;
+﻿using E_Commerce.Domain.Enums;
+using MediatR;
 using E_Commerce.Domain.Interfaces;
 
 namespace E_Commerce.Application.UseCases.Auth.Logout;
@@ -17,7 +18,7 @@ public class LogoutHandler : IRequestHandler<LogoutCommand>
         CancellationToken cancellationToken)
     {
         var token = await _authTokenRepository
-            .GetRefreshTokenAsync(request.RefreshToken, cancellationToken);
+            .GetActiveTokenAsync(request.RefreshToken, AuthTokenType.Refresh, cancellationToken);
 
         if (token == null) return;
 

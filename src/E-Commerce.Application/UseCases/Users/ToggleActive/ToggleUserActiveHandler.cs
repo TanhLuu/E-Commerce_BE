@@ -23,14 +23,14 @@ public class ToggleUserActiveHandler
         // =============================
         var admin = await _userRepo
             .GetByIdWithoutDecryptAsync(request.AdminId, ct)
-            ?? throw new UnauthorizedAccessException();
+            ?? throw new ForbiddenException();
 
         if (admin.Role != UserRole.Admin.ToString())
-            throw new UnauthorizedAccessException("Chỉ Admin mới được thao tác");
+            throw new ForbiddenException("Chỉ Admin mới được thao tác");
 
         // ❌ KHÔNG ĐƯỢC KHÓA CHÍNH MÌNH
         if (request.AdminId == request.TargetUserId)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Không thể thay đổi trạng thái chính mình");
 
         // =============================
@@ -38,11 +38,11 @@ public class ToggleUserActiveHandler
         // =============================
         var target = await _userRepo
             .GetByIdWithoutDecryptAsync(request.TargetUserId, ct)
-            ?? throw new InvalidOperationException("User không tồn tại");
+            ?? throw new NotFoundException("User không tồn tại");
 
         // ❌ ADMIN KHÔNG KHÓA ADMIN KHÁC (OPTIONAL – KHUYẾN NGHỊ)
         if (target.Role == UserRole.Admin.ToString())
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Không thể thay đổi trạng thái Admin");
 
         // =============================

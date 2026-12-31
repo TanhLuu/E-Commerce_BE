@@ -25,14 +25,14 @@ public class ViewPaymentDetailHandler
         // ✅ LẤY THEO PAYMENT ID (GUID)
         var payment = await _paymentRepository
             .GetByIdAsync(request.PaymentId, ct)
-            ?? throw new Exception("Payment not found");
+            ?? throw new NotFoundException("Payment not found");
 
         var order = await _orderRepository.GetByIdAsync(payment.OrderId)
-            ?? throw new Exception("Order not found");
+            ?? throw new NotFoundException("Order not found");
 
         // 🔒 chỉ owner mới xem được
         if (order.CustomerId != request.CustomerId)
-            throw new UnauthorizedAccessException();
+            throw new ForbiddenException();
 
         return new PaymentDetailResponse
         {

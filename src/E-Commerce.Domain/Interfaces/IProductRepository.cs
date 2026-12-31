@@ -16,6 +16,10 @@ public interface IProductRepository
     Task AddAsync(Product product);
     void Update(Product product);
 
+    /// <summary>Atomically takes stock; returns false when not enough is left.</summary>
+    Task<bool> TryDecreaseStockAsync(Guid productId, int quantity, CancellationToken ct = default);
+    Task IncreaseStockAsync(Guid productId, int quantity, CancellationToken ct = default);
+
     // Hard delete
     void Remove(Product product);
 

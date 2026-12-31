@@ -8,9 +8,16 @@ public interface IPaymentRepository
         Guid paymentId,
         CancellationToken ct = default);
 
+    /// <summary>Latest payment of an order.</summary>
     Task<Payment?> GetByOrderIdAsync(
         Guid orderId,
         CancellationToken ct = default);
+
+    Task<List<Payment>> GetPendingByOrderIdAsync(
+        Guid orderId,
+        CancellationToken ct = default);
+
+    Task ReloadAsync(Payment payment, CancellationToken ct = default);
 
     // 🔥 BỔ SUNG THIẾU
     Task<Payment?> GetByOrderCodeAsync(

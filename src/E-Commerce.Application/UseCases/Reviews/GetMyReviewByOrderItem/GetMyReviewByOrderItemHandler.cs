@@ -30,18 +30,18 @@ public class GetMyReviewByOrderItemHandler
             .GetByIdAsync(request.OrderItemId);
 
         if (orderItem == null)
-            throw new Exception("Order item not found");
+            throw new NotFoundException("Order item not found");
 
         // 2️⃣ Get Order
         var order = await _orderRepo
             .GetByIdAsync(orderItem.OrderId);
 
         if (order == null)
-            throw new Exception("Order not found");
+            throw new NotFoundException("Order not found");
 
         // 3️⃣ Check ownership
         if (order.CustomerId != request.CustomerId)
-            throw new Exception("You are not allowed to view this review");
+            throw new ForbiddenException("You are not allowed to view this review");
 
         // 4️⃣ Get review
         var review = await _reviewRepo

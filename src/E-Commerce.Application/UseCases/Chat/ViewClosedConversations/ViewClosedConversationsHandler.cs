@@ -40,7 +40,7 @@ public class ViewClosedConversationsHandler
                 break;
 
             default:
-                throw new UnauthorizedAccessException();
+                throw new ForbiddenException();
         }
 
         return conversations.Select(x => new ViewClosedConversationResponse

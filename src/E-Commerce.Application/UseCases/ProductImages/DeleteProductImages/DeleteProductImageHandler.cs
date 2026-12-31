@@ -17,7 +17,7 @@ public class DeleteProductImageHandler
     public async Task Handle(DeleteProductImageCommand request, CancellationToken ct)
     {
         var image = await _repo.FindByIdAsync(request.ImageId, ct)
-            ?? throw new KeyNotFoundException("Image không tồn tại");
+            ?? throw new NotFoundException("Image không tồn tại");
 
         var productImages = await _repo
             .GetByProductIdAsync(image.ProductId, ct);

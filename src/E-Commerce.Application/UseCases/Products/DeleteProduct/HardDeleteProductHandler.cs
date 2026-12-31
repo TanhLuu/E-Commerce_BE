@@ -16,7 +16,7 @@ public class HardDeleteProductHandler
     public async Task Handle(HardDeleteProductCommand request, CancellationToken ct)
     {
         var product = await _repo.GetByIdAsync(request.ProductId)
-            ?? throw new KeyNotFoundException("Product không tồn tại");
+            ?? throw new NotFoundException("Product không tồn tại");
 
         _repo.Remove(product);
         await _repo.SaveChangesAsync();

@@ -19,18 +19,18 @@ public class UpdateReplyReviewHandler
     {
         // 1️⃣ Validate
         if (string.IsNullOrWhiteSpace(request.ReplyContent))
-            throw new Exception("Reply content cannot be empty");
+            throw new BadRequestException("Reply content cannot be empty");
 
         // 2️⃣ Get review (TRACKING)
         var review = await _reviewRepo
             .GetByIdForUpdateAsync(request.ReviewId);
 
         if (review == null)
-            throw new Exception("Review not found");
+            throw new NotFoundException("Review not found");
 
         // 3️⃣ Check if review has reply
         if (string.IsNullOrWhiteSpace(review.AdminReply))
-            throw new Exception("This review has not been replied yet");
+            throw new ConflictException("This review has not been replied yet");
 
         // 4️⃣ Update reply
         review.AdminReply = request.ReplyContent;

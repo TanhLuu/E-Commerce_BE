@@ -13,7 +13,6 @@ using E_Commerce.Application.UseCases.Orders.Checkout;
 using E_Commerce.Application.UseCases.Orders.CancelOrder;
 using E_Commerce.Domain.Enums;
 using E_Commerce.Application.Models.Orders.Checkout;
-using E_Commerce.Domain.Interfaces;
 
 namespace E_Commerce.Presentation.Controllers;
 
@@ -23,14 +22,11 @@ namespace E_Commerce.Presentation.Controllers;
 public class OrderController : ControllerBase
 {
     private readonly IMediator _mediator;
-    private readonly IOrderRepository _orderRepository;
 
     public OrderController(
-        IMediator mediator,
-        IOrderRepository orderRepository)
+        IMediator mediator)
     {
         _mediator = mediator;
-        _orderRepository = orderRepository;
     }
 
     // =====================================================
@@ -68,13 +64,17 @@ public class OrderController : ControllerBase
     }
 
     /// <summary>
-    /// Get order detail (customer)
+    /// Get order detail (customers see only their own orders)
     /// </summary>
     [HttpGet("{orderId:guid}")]
     public async Task<IActionResult> GetOrderDetail(Guid orderId)
     {
+        Guid? customerId = User.IsInRole("Admin") || User.IsInRole("Staff")
+            ? null
+            : Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
         return Ok(await _mediator.Send(
-            new ViewOrderDetailQuery(orderId)));
+            new ViewOrderDetailQuery(orderId, customerId)));
     }
 
     /// <summary>
@@ -103,12 +103,8 @@ public class OrderController : ControllerBase
             User.FindFirstValue(ClaimTypes.NameIdentifier)!
         );
 
-        var order = await _orderRepository.GetByIdAsync(orderId);
-        if (order == null || order.CustomerId != customerId)
-            return NotFound();
-
         await _mediator.Send(
-            new CancelOrderCommand(orderId));
+            new CancelOrderCommand(orderId, customerId));
 
         return Ok();
     }

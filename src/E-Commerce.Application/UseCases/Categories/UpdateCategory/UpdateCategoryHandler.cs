@@ -16,7 +16,7 @@ public class UpdateCategoryHandler
     public async Task Handle(UpdateCategoryCommand request, CancellationToken ct)
     {
         var category = await _repo.GetByIdAsync(request.Id)
-            ?? throw new InvalidOperationException("Category not found");
+            ?? throw new NotFoundException("Category not found");
 
         category.Name = request.Name;
         category.UpdatedAt = DateTime.UtcNow;

@@ -23,7 +23,18 @@ public class PaymentRepository : IPaymentRepository
     public Task<Payment?> GetByOrderIdAsync(Guid orderId, CancellationToken ct = default)
         => _db.Payments
             .Include(x => x.Order)
-            .FirstOrDefaultAsync(x => x.OrderId == orderId, ct);
+            .Where(x => x.OrderId == orderId)
+            .OrderByDescending(x => x.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+
+    public Task<List<Payment>> GetPendingByOrderIdAsync(Guid orderId, CancellationToken ct = default)
+        => _db.Payments
+            .Where(x => x.OrderId == orderId && x.Status == PaymentStatus.Pending)
+            .OrderByDescending(x => x.CreatedAt)
+            .ToListAsync(ct);
+
+    public Task ReloadAsync(Payment payment, CancellationToken ct = default)
+        => _db.Entry(payment).ReloadAsync(ct);
 
     public Task<List<Payment>> GetByCustomerIdAsync(Guid customerId, CancellationToken ct = default)
         => _db.Payments
@@ -42,6 +53,7 @@ public class PaymentRepository : IPaymentRepository
         => _db.Payments
             .Include(x => x.Order)
             .Where(x =>
+                x.Method == PaymentMethod.PayOS &&
                 x.Status == PaymentStatus.Pending &&
                 x.ExpiredAt <= now)
             .ToListAsync(ct);
@@ -51,7 +63,9 @@ public class PaymentRepository : IPaymentRepository
 
     public Task UpdateAsync(Payment payment)
     {
-        _db.Payments.Update(payment);
+        if (_db.Entry(payment).State == EntityState.Detached)
+            _db.Entry(payment).State = EntityState.Modified;
+
         return Task.CompletedTask;
     }
 

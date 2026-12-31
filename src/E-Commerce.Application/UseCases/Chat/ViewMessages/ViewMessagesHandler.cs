@@ -1,5 +1,6 @@
 ﻿using MediatR;
 using E_Commerce.Application.Models.Chat.ViewMessages;
+using E_Commerce.Domain.Entities;
 using E_Commerce.Domain.Interfaces;
 
 namespace E_Commerce.Application.UseCases.Chat.ViewMessages;
@@ -22,12 +23,14 @@ public class ViewMessagesHandler
         ViewMessagesQuery request,
         CancellationToken cancellationToken)
     {
-        // (Optional nhưng RẤT NÊN) – validate conversation tồn tại
         var conversation =
             await _conversationRepository.GetByIdAsync(request.ConversationId);
 
         if (conversation == null)
-            throw new KeyNotFoundException("Conversation not found.");
+            throw new NotFoundException("Conversation not found.");
+
+        if (!conversation.CanBeReadBy(request.RequestUserId, request.Role))
+            throw new ForbiddenException();
 
         var messages =
             await _messageRepository.GetByConversationAsync(

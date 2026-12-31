@@ -72,7 +72,10 @@ public class ChatController : ControllerBase
         var result = await _mediator.Send(
             new ViewMessagesQuery
             {
-                ConversationId = conversationId
+                ConversationId = conversationId,
+                RequestUserId = Guid.Parse(
+                    User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+                Role = User.FindFirstValue("role")!
             });
 
         return Ok(result);

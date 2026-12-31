@@ -28,25 +28,25 @@ public class CreateReviewHandler
     {
         // 1️⃣ Validate rating
         if (request.Rating < 1 || request.Rating > 5)
-            throw new Exception("Rating must be between 1 and 5");
+            throw new BadRequestException("Rating must be between 1 and 5");
 
         // 2️⃣ Get OrderItem
         var orderItem = await _orderItemRepo
             .GetByIdAsync(request.OrderItemId);
 
         if (orderItem == null)
-            throw new Exception("Order item not found");
+            throw new NotFoundException("Order item not found");
 
         // 3️⃣ Get Order
         var order = await _orderRepo
             .GetByIdAsync(orderItem.OrderId);
 
         if (order == null)
-            throw new Exception("Order not found");
+            throw new NotFoundException("Order not found");
 
         // 4️⃣ Check ownership
         if (order.CustomerId != request.CustomerId)
-            throw new Exception("You are not allowed to review this order");
+            throw new ForbiddenException("You are not allowed to review this order");
 
         // 5️⃣ Optional: Check order status
         var canReview =
@@ -54,7 +54,7 @@ public class CreateReviewHandler
             || order.Status == OrderStatus.Completed;
 
                 if (!canReview)
-                    throw new Exception(
+                    throw new ConflictException(
                         "You can only review delivered or completed orders");
 
 
@@ -64,7 +64,7 @@ public class CreateReviewHandler
                 .GetByOrderItemIdAsync(request.OrderItemId);
 
         if (existingReview != null)
-            throw new Exception("This product has already been reviewed");
+            throw new ConflictException("This product has already been reviewed");
 
         // 7️⃣ Create review
         var review = new Review

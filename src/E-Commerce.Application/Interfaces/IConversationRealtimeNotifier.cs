@@ -2,6 +2,8 @@
 
 public interface IConversationRealtimeNotifier
 {
+    Task NotifyMessagesReadAsync(Guid conversationId, Guid readerId);
+
     Task NotifyConversationClosedAsync(
         Guid conversationId,
         Guid closedByUserId,

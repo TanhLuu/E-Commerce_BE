@@ -80,7 +80,7 @@ public class ConversationRepository : IConversationRepository
         => await _db.Conversations
             .Where(x =>
                 x.AssignedStaffId == null &&
-                x.Status == ConversationStatus.Waiting)
+                x.Status != ConversationStatus.Closed)
             .OrderBy(x => x.CreatedAt)
             .ToListAsync();
 

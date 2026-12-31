@@ -1,4 +1,6 @@
-﻿using PayOS;
+﻿using E_Commerce.Application.Common.Options;
+using E_Commerce.Domain.Enums;
+using PayOS;
 using PayOS.Exceptions;
 using PayOS.Models;
 using PayOS.Models.V2.PaymentRequests;
@@ -12,28 +14,33 @@ namespace E_Commerce.Infrastructure.Services.Payments;
 public class PayOSPaymentGateway : IPaymentGateway
 {
     private readonly PayOSClient _client;
+    private readonly FrontendOptions _frontend;
     private readonly ILogger<PayOSPaymentGateway> _logger;
 
     public PayOSPaymentGateway(
         PayOSClient client,
+        FrontendOptions frontend,
         ILogger<PayOSPaymentGateway> logger)
     {
         _client = client;
+        _frontend = frontend;
         _logger = logger;
     }
 
     public async Task<(string checkoutUrl, string qrCode)> CreatePaymentAsync(
     long orderCode,
     decimal amount,
-    string description)
+    string description,
+    DateTime expiresAtUtc)
     {
         var request = new CreatePaymentLinkRequest
         {
             OrderCode = orderCode,
             Amount = (long)amount,
             Description = description,
-            ReturnUrl = $"http://localhost:5173/payment/success?orderCode={orderCode}",
-            CancelUrl = $"http://localhost:5173/payment/cancel?orderCode={orderCode}"
+            ReturnUrl = _frontend.BuildUrl($"payment/success?orderCode={orderCode}"),
+            CancelUrl = _frontend.BuildUrl($"payment/cancel?orderCode={orderCode}"),
+            ExpiredAt = new DateTimeOffset(expiresAtUtc).ToUnixTimeSeconds()
         };
 
         var res = await ExecuteWithRetryAsync(
@@ -44,14 +51,25 @@ public class PayOSPaymentGateway : IPaymentGateway
     }
 
 
-    public async Task<bool> VerifyPaymentAsync(long orderCode)
+    public async Task<PaymentLinkState> GetStateAsync(long orderCode)
     {
         var info = await ExecuteWithRetryAsync(
             () => _client.PaymentRequests.GetAsync(orderCode),
             $"verify payment status for orderCode={orderCode}");
 
-        return info.Status == PaymentLinkStatus.Paid;
+        return info.Status switch
+        {
+            PaymentLinkStatus.Paid => PaymentLinkState.Paid,
+            PaymentLinkStatus.Cancelled or PaymentLinkStatus.Expired or PaymentLinkStatus.Failed
+                => PaymentLinkState.Closed,
+            _ => PaymentLinkState.Pending
+        };
     }
+
+    public async Task CancelAsync(long orderCode, string reason)
+        => await ExecuteWithRetryAsync(
+            () => _client.PaymentRequests.CancelAsync(orderCode, reason),
+            $"cancel payment link for orderCode={orderCode}");
 
     private async Task<T> ExecuteWithRetryAsync<T>(
         Func<Task<T>> action,
@@ -79,6 +97,10 @@ public class PayOSPaymentGateway : IPaymentGateway
                 await Task.Delay(delayMs);
             }
             catch (ConnectionException ex)
+            {
+                throw BuildGatewayUnavailableException(operationName, ex);
+            }
+            catch (ApiException ex)
             {
                 throw BuildGatewayUnavailableException(operationName, ex);
             }

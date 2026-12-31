@@ -7,19 +7,22 @@ public class AddToCartHandler : IRequestHandler<AddToCartCommand>
 {
     private readonly ICartRepository _cartRepository;
     private readonly ICartItemRepository _cartItemRepository;
+    private readonly IProductRepository _productRepository;
 
     public AddToCartHandler(
         ICartRepository cartRepository,
-        ICartItemRepository cartItemRepository)
+        ICartItemRepository cartItemRepository,
+        IProductRepository productRepository)
     {
         _cartRepository = cartRepository;
         _cartItemRepository = cartItemRepository;
+        _productRepository = productRepository;
     }
 
     public async Task Handle(AddToCartCommand request, CancellationToken ct)
     {
-        if (request.Quantity <= 0)
-            throw new InvalidOperationException("Quantity must be greater than 0");
+        var product = await _productRepository.GetActiveByIdAsync(request.ProductId)
+            ?? throw new NotFoundException("Product not found");
 
         var cart = await _cartRepository
             .GetByCustomerIdAsync(request.CustomerId, ct);
@@ -40,6 +43,9 @@ public class AddToCartHandler : IRequestHandler<AddToCartCommand>
 
         var item = cart.Items
             .FirstOrDefault(x => x.ProductId == request.ProductId);
+
+        if ((long)(item?.Quantity ?? 0) + request.Quantity > product.Stock)
+            throw new ConflictException($"Only {product.Stock} item(s) of '{product.Name}' left in stock");
 
         if (item is null)
         {

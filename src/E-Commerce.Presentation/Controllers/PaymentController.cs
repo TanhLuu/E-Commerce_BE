@@ -1,4 +1,8 @@
-﻿using MediatR;
+﻿using E_Commerce.Application.Services;
+using MediatR;
+using PayOS;
+using PayOS.Exceptions;
+using PayOS.Models.Webhooks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -100,8 +104,42 @@ public class PaymentController : ControllerBase
     [HttpPost("payos/{orderId:guid}")]
     public async Task<IActionResult> CreatePayOSPayment(Guid orderId)
     {
+        var customerId = Guid.Parse(
+            User.FindFirstValue(ClaimTypes.NameIdentifier)!
+        );
+
         return Ok(await _mediator.Send(
-            new CreatePayOSPaymentCommand(orderId)));
+            new CreatePayOSPaymentCommand(orderId, customerId)));
+    }
+
+    /// <summary>
+    /// Called by PayOS when a payment succeeds, even if the customer closed the browser.
+    /// Anonymous on purpose: the signature is what authenticates the request.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("payos/webhook")]
+    public async Task<IActionResult> PayOSWebhook(
+        [FromBody] Webhook webhook,
+        [FromServices] PayOSClient payOS,
+        [FromServices] OrderPaymentService orderPayments,
+        CancellationToken ct)
+    {
+        WebhookData data;
+
+        try
+        {
+            data = await payOS.Webhooks.VerifyAsync(webhook);
+        }
+        catch (PayOSException)
+        {
+            return BadRequest(new { message = "Invalid webhook signature" });
+        }
+
+        // Unknown codes still get 200: PayOS sends a sample order when the URL is registered.
+        if (data.Code == "00")
+            await orderPayments.ConfirmPaidAsync(data.OrderCode, ct);
+
+        return Ok(new { success = true });
     }
 
     // =====================================================

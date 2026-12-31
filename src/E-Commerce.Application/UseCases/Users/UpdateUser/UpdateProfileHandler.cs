@@ -20,26 +20,24 @@ public class UpdateProfileHandler
     {
         // ❌ ADMIN KHÔNG ĐƯỢC SỬA PROFILE
         if (request.Role == UserRole.Admin.ToString())
-            throw new UnauthorizedAccessException(
+            throw new ForbiddenException(
                 "Admin không được phép sửa thông tin cá nhân");
 
+        // Loaded decrypted: Update encrypts email and name again before saving.
         var user = await _userRepo
-            .GetByIdWithoutDecryptAsync(request.UserId, ct)
+            .GetByIdAsync(request.UserId, ct)
             ?? throw new UnauthorizedAccessException("User không tồn tại");
 
         if (!user.IsActive)
-            throw new UnauthorizedAccessException("Tài khoản đã bị khóa");
+            throw new ForbiddenException("Tài khoản đã bị khóa");
 
         // =============================
         // UPDATE CHỈ NHỮNG FIELD KHÔNG NULL
         // =============================
         if (!string.IsNullOrWhiteSpace(request.Email))
         {
-            var exists = await _userRepo
-                .GetByEmailWithoutDecryptAsync(request.Email, ct);
-
-            if (exists != null && exists.Id != user.Id)
-                throw new InvalidOperationException("Email đã tồn tại");
+            if (await _userRepo.EmailExistsAsync(request.Email, user.Id, ct))
+                throw new ConflictException("Email đã tồn tại");
 
             user.Email = request.Email;
         }

@@ -19,7 +19,7 @@ public class AdminViewOrderDetailHandler
         CancellationToken ct)
     {
         var order = await _orderRepository.GetByIdForAdminAsync(request.OrderId)
-            ?? throw new Exception("Order not found");
+            ?? throw new NotFoundException("Order not found");
 
         return new AdminOrderDetailResponse
         {

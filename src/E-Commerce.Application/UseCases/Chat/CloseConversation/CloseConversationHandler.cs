@@ -28,19 +28,19 @@ public class CloseConversationHandler
             await _conversationRepository.GetByIdAsync(request.ConversationId);
 
         if (conversation == null)
-            throw new KeyNotFoundException("Conversation not found.");
+            throw new NotFoundException("Conversation not found.");
 
         if (conversation.Status == ConversationStatus.Closed)
-            throw new InvalidOperationException("Conversation already closed.");
+            throw new ConflictException("Conversation already closed.");
 
         // 🔐 AUTH
         if (request.Role == "Customer"
             && conversation.CustomerId != request.RequestUserId)
-            throw new UnauthorizedAccessException();
+            throw new ForbiddenException();
 
         if ((request.Role == "Staff" || request.Role == "Admin")
             && conversation.AssignedStaffId != request.RequestUserId)
-            throw new UnauthorizedAccessException();
+            throw new ForbiddenException();
 
         // 🔥 UPDATE DB
         conversation.Status = ConversationStatus.Closed;

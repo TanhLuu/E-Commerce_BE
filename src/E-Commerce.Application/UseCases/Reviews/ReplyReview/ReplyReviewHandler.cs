@@ -19,18 +19,18 @@ public class ReplyReviewHandler
     {
         // 1️⃣ Validate content
         if (string.IsNullOrWhiteSpace(request.ReplyContent))
-            throw new Exception("Reply content cannot be empty");
+            throw new BadRequestException("Reply content cannot be empty");
 
         // 2️⃣ Get review (Tracking version)
         var review = await _reviewRepo
             .GetByIdForUpdateAsync(request.ReviewId);
 
         if (review == null)
-            throw new Exception("Review not found");
+            throw new NotFoundException("Review not found");
 
         // 3️⃣ Prevent double reply
         if (!string.IsNullOrWhiteSpace(review.AdminReply))
-            throw new Exception("This review has already been replied");
+            throw new ConflictException("This review has already been replied");
 
         // 4️⃣ Update fields
         review.AdminReply = request.ReplyContent;

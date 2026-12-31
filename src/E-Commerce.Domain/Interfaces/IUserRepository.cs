@@ -30,6 +30,9 @@ public interface IUserRepository
     /// <summary>
     /// Gets ACTIVE user by email without decrypt.
     /// </summary>
+    /// <summary>Also counts deactivated accounts, because emails are unique in the database.</summary>
+    Task<bool> EmailExistsAsync(string email, Guid? exceptUserId = null, CancellationToken ct = default);
+
     Task<User?> GetByEmailWithoutDecryptAsync(string email, CancellationToken ct = default);
 
     void UpdatePasswordOnly(User user);

@@ -31,7 +31,7 @@ public class AssignConversationHandler
             await _conversationRepository.GetByIdAsync(request.ConversationId);
 
         if (conversation == null)
-            throw new KeyNotFoundException("Conversation not found.");
+            throw new NotFoundException("Conversation not found.");
 
         if (conversation.AssignedStaffId.HasValue)
             return new AssignStaffResult { StaffId = conversation.AssignedStaffId };

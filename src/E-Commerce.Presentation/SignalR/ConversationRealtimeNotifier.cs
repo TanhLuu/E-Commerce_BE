@@ -15,6 +15,19 @@ public class ConversationRealtimeNotifier
         _hubContext = hubContext;
     }
 
+    public async Task NotifyMessagesReadAsync(
+        Guid conversationId,
+        Guid readerId)
+    {
+        await _hubContext.Clients
+            .Group(conversationId.ToString())
+            .SendAsync("MessagesRead", new
+            {
+                ConversationId = conversationId,
+                ReaderId = readerId
+            });
+    }
+
     public async Task NotifyConversationClosedAsync(
         Guid conversationId,
         Guid closedByUserId,

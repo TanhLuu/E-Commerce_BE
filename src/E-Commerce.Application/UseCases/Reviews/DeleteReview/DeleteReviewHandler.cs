@@ -22,7 +22,7 @@ public class DeleteReviewHandler
             .GetByIdForUpdateAsync(request.ReviewId);
 
         if (review == null)
-            throw new Exception("Review not found");
+            throw new NotFoundException("Review not found");
 
         // 2️⃣ Remove
         _reviewRepo.Remove(review);
