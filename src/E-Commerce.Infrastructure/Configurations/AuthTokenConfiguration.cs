@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using E_Commerce.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using E_Commerce.Domain.Entities;
 
@@ -16,6 +17,15 @@ public class AuthTokenConfiguration : IEntityTypeConfiguration<AuthToken>
                .IsRequired();
 
         builder.Property(x => x.RefreshToken)
+               .IsRequired();
+
+        builder.HasIndex(x => x.RefreshToken);
+
+        builder.Property(x => x.Type)
+               .HasConversion<string>()
+               .HasMaxLength(20)
+               .HasDefaultValue(AuthTokenType.Refresh)
+               .HasSentinel((AuthTokenType)(-1))
                .IsRequired();
 
         builder.Property(x => x.IsRevoked)

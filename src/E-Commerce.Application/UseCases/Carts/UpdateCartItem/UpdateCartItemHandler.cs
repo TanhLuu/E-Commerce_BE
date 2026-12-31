@@ -19,11 +19,15 @@ public class UpdateCartItemHandler
     {
         var cart = await _cartRepository
             .GetByCustomerIdAsync(request.CustomerId, ct)
-            ?? throw new Exception("Cart not found");
+            ?? throw new NotFoundException("Cart not found");
 
         var item = cart.Items
             .FirstOrDefault(x => x.Id == request.CartItemId)
-            ?? throw new Exception("Cart item not found");
+            ?? throw new NotFoundException("Cart item not found");
+
+        if (request.Quantity > item.Product.Stock)
+            throw new ConflictException(
+                $"Only {item.Product.Stock} item(s) of '{item.Product.Name}' left in stock");
 
         item.Quantity = request.Quantity;
         cart.UpdatedAt = DateTime.UtcNow;

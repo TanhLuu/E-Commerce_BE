@@ -20,7 +20,7 @@ public class ReadProductImagesHandler
         CancellationToken ct)
     {
         var product = await _repo.GetByIdAsync(request.ProductId)
-            ?? throw new KeyNotFoundException("Product không tồn tại");
+            ?? throw new NotFoundException("Product không tồn tại");
 
         return product.Images.Select(x => new ProductImageResponse
         {

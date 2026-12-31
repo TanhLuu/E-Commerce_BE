@@ -1,13 +1,21 @@
-﻿namespace E_Commerce.Domain.Entities;
+﻿using E_Commerce.Domain.Entities;
+
+namespace E_Commerce.Domain.Entities;
 
 public class CartItem
 {
     public Guid Id { get; set; }
-    public Guid CartId { get; set; }
-    public Guid ProductId { get; set; }
-    public int Quantity { get; set; }
-    public bool IsSelected { get; set; } = true;
 
+    // 🔥 FK
+    public Guid CartId { get; set; }
+
+    // 🔥 Navigation
     public Cart Cart { get; set; } = null!;
+
+    public Guid ProductId { get; set; }
     public Product Product { get; set; } = null!;
+
+    public int Quantity { get; set; }
+
+    public bool IsSelected { get; set; } = true;
 }

@@ -64,7 +64,7 @@ public class UserRepository : IUserRepository
     public void Update(User user)
     {
         Encrypt(user);
-        _db.Users.Update(user);
+        _db.Entry(user).State = EntityState.Modified;
     }
 
     public void UpdateV1(User user) => _db.Users.Update(user);
@@ -85,6 +85,17 @@ public class UserRepository : IUserRepository
 
     public Task<User?> GetByIdWithoutDecryptAsync(Guid id, CancellationToken ct = default)
         => _db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
+
+    public Task<bool> EmailExistsAsync(
+        string email,
+        Guid? exceptUserId = null,
+        CancellationToken ct = default)
+    {
+        var encrypted = EncryptionHelper.EncryptDeterministic(email);
+        return _db.Users.AnyAsync(
+            x => x.Email == encrypted && x.Id != exceptUserId,
+            ct);
+    }
 
     public Task<User?> GetByEmailWithoutDecryptAsync(string email, CancellationToken ct = default)
     {

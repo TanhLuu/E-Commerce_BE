@@ -35,7 +35,7 @@ public class ReadAllUserHandler
         }
         else
         {
-            throw new UnauthorizedAccessException(
+            throw new ForbiddenException(
                 "Bạn không có quyền xem danh sách người dùng");
         }
 

@@ -28,9 +28,7 @@ public class CartController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetMyCart()
     {
-        var customerId = Guid.Parse(
-            User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? throw new UnauthorizedAccessException("UserId not found in token"));
+        var customerId = GetCustomerId();
 
         var result = await _mediator.Send(
             new ViewCartQuery(customerId));
@@ -42,9 +40,10 @@ public class CartController : ControllerBase
     // ADD TO CART
     // =========================
     [HttpPost("items")]
-    public async Task<IActionResult> AddToCart(AddToCartCommand command)
+    public async Task<IActionResult> AddToCart(AddToCartRequest request)
     {
-        await _mediator.Send(command);
+        await _mediator.Send(new AddToCartCommand(
+            GetCustomerId(), request.ProductId, request.Quantity));
         return Ok();
     }
 
@@ -52,9 +51,10 @@ public class CartController : ControllerBase
     // UPDATE QUANTITY
     // =========================
     [HttpPut("items")]
-    public async Task<IActionResult> UpdateCartItem(UpdateCartItemCommand command)
+    public async Task<IActionResult> UpdateCartItem(UpdateCartItemRequest request)
     {
-        await _mediator.Send(command);
+        await _mediator.Send(new UpdateCartItemCommand(
+            GetCustomerId(), request.CartItemId, request.Quantity));
         return Ok();
     }
 
@@ -64,9 +64,7 @@ public class CartController : ControllerBase
     [HttpDelete("items/{cartItemId}")]
     public async Task<IActionResult> RemoveCartItem(Guid cartItemId)
     {
-        var customerId = Guid.Parse(
-            User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? throw new UnauthorizedAccessException("UserId not found in token"));
+        var customerId = GetCustomerId();
 
         await _mediator.Send(
             new RemoveCartItemCommand(customerId, cartItemId));
@@ -82,9 +80,7 @@ public class CartController : ControllerBase
         Guid cartItemId,
         [FromQuery] bool isSelected)
     {
-        var customerId = Guid.Parse(
-            User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? throw new UnauthorizedAccessException("UserId not found in token"));
+        var customerId = GetCustomerId();
 
         await _mediator.Send(
             new UpdateCartItemSelectionCommand(
@@ -94,4 +90,9 @@ public class CartController : ControllerBase
 
         return Ok();
     }
+
+    private Guid GetCustomerId()
+        => Guid.Parse(
+            User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? throw new UnauthorizedAccessException("UserId not found in token"));
 }

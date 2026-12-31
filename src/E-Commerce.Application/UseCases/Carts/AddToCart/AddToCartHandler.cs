@@ -1,25 +1,32 @@
-﻿using MediatR;
+﻿using E_Commerce.Application.UseCases.Carts.AddToCart;
 using E_Commerce.Domain.Entities;
 using E_Commerce.Domain.Interfaces;
-
-namespace E_Commerce.Application.UseCases.Carts.AddToCart;
+using MediatR;
 
 public class AddToCartHandler : IRequestHandler<AddToCartCommand>
 {
     private readonly ICartRepository _cartRepository;
+    private readonly ICartItemRepository _cartItemRepository;
+    private readonly IProductRepository _productRepository;
 
-    public AddToCartHandler(ICartRepository cartRepository)
+    public AddToCartHandler(
+        ICartRepository cartRepository,
+        ICartItemRepository cartItemRepository,
+        IProductRepository productRepository)
     {
         _cartRepository = cartRepository;
+        _cartItemRepository = cartItemRepository;
+        _productRepository = productRepository;
     }
 
     public async Task Handle(AddToCartCommand request, CancellationToken ct)
     {
-        // 🔹 Load cart (TRACKED)
+        var product = await _productRepository.GetActiveByIdAsync(request.ProductId)
+            ?? throw new NotFoundException("Product not found");
+
         var cart = await _cartRepository
             .GetByCustomerIdAsync(request.CustomerId, ct);
 
-        // 🔹 Create cart if not exists
         if (cart is null)
         {
             cart = new Cart
@@ -31,32 +38,36 @@ public class AddToCartHandler : IRequestHandler<AddToCartCommand>
             };
 
             await _cartRepository.AddAsync(cart, ct);
+            await _cartRepository.SaveChangesAsync(ct); // 🔥 SAVE TRƯỚC
         }
 
-        // 🔹 Find existing item
         var item = cart.Items
             .FirstOrDefault(x => x.ProductId == request.ProductId);
 
+        if ((long)(item?.Quantity ?? 0) + request.Quantity > product.Stock)
+            throw new ConflictException($"Only {product.Stock} item(s) of '{product.Name}' left in stock");
+
         if (item is null)
         {
-            // 🔹 NEW ITEM → EF sẽ INSERT
-            cart.Items.Add(new CartItem
+            // ✅ INSERT ĐÚNG CÁCH
+            var newItem = new CartItem
             {
                 Id = Guid.NewGuid(),
+                CartId = cart.Id,
                 ProductId = request.ProductId,
-                Quantity = request.Quantity
-            });
+                Quantity = request.Quantity,
+                IsSelected = true
+            };
+
+            await _cartItemRepository.AddAsync(newItem, ct);
         }
         else
         {
-            // 🔹 EXISTING ITEM → EF sẽ UPDATE
+            // ✅ UPDATE SAFE
             item.Quantity += request.Quantity;
         }
 
         cart.UpdatedAt = DateTime.UtcNow;
-
-        // ❌ TUYỆT ĐỐI KHÔNG GỌI Update(cart)
-        // EF CHANGE TRACKER TỰ LO
 
         await _cartRepository.SaveChangesAsync(ct);
     }

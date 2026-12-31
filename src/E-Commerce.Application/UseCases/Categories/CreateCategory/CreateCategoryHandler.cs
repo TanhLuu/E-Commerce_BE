@@ -25,7 +25,7 @@ public class CreateCategoryHandler
             .Any(c => c.Name.ToLower() == request.Name.ToLower());
 
         if (exists)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "Category đã tồn tại");
 
         // =====================================================

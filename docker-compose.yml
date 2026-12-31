@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ecommerce
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env and fill it in}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecommerce"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "7019:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=db;Database=ecommerce;Username=postgres;Password=${DB_PASSWORD}
+      Security__EncryptionKey: ${ENCRYPTION_KEY:?}
+      Jwt__SecretKey: ${JWT_SECRET:?}
+      SeedAdmin__Email: ${ADMIN_EMAIL:?}
+      SeedAdmin__Password: ${ADMIN_PASSWORD:?}
+      Frontend__BaseUrl: ${FRONTEND_URL:-http://localhost:5173}
+      Cors__AllowedOrigins__0: ${FRONTEND_URL:-http://localhost:5173}
+      Email__From: ${EMAIL_USERNAME:-}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      PayOS__ClientId: ${PAYOS_CLIENT_ID:-}
+      PayOS__ApiKey: ${PAYOS_API_KEY:-}
+      PayOS__ChecksumKey: ${PAYOS_CHECKSUM_KEY:-}
+
+volumes:
+  db-data:

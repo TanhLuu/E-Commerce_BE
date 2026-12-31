@@ -22,16 +22,16 @@ public class SoftDeleteProductHandler
         CancellationToken ct)
     {
         var product = await _productRepo.GetByIdAsync(request.ProductId)
-            ?? throw new KeyNotFoundException("Product không tồn tại");
+            ?? throw new NotFoundException("Product không tồn tại");
 
         // ❌ BẬT product → phải check category
         if (request.IsActive)
         {
             var category = await _categoryRepo.GetByIdAsync(product.CategoryId)
-                ?? throw new KeyNotFoundException("Category không tồn tại");
+                ?? throw new NotFoundException("Category không tồn tại");
 
             if (!category.IsActive)
-                throw new InvalidOperationException(
+                throw new ConflictException(
                     "Không thể bật sản phẩm khi Category đang bị tắt");
         }
 

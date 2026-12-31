@@ -21,7 +21,7 @@ public class DeleteCategoryHandler
             .GetByIdAsync(request.CategoryId);
 
         if (category == null)
-            throw new KeyNotFoundException("Category không tồn tại");
+            throw new NotFoundException("Category không tồn tại");
 
         _categoryRepo.Remove(category);
         await _categoryRepo.SaveChangesAsync();

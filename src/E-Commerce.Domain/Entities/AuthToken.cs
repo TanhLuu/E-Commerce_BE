@@ -1,9 +1,12 @@
-﻿namespace E_Commerce.Domain.Entities;
+﻿using E_Commerce.Domain.Enums;
+
+namespace E_Commerce.Domain.Entities;
 
 public class AuthToken
 {
     public Guid Id { get; set; }
     public Guid UserId { get; set; }
+    public AuthTokenType Type { get; set; } = AuthTokenType.Refresh;
     public string AccessToken { get; set; } = null!;
     public string RefreshToken { get; set; } = null!;
     public DateTime AccessTokenExpiresAt { get; set; }

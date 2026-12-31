@@ -22,10 +22,10 @@ public class UpdateProductHandler
         CancellationToken ct)
     {
         if (request.Request == null)
-            throw new InvalidOperationException("Dữ liệu cập nhật không hợp lệ");
+            throw new BadRequestException("Dữ liệu cập nhật không hợp lệ");
 
         var product = await _productRepo.GetByIdAsync(request.ProductId)
-            ?? throw new KeyNotFoundException("Product không tồn tại");
+            ?? throw new NotFoundException("Product không tồn tại");
 
         var hasChange = false;
 
@@ -57,10 +57,10 @@ public class UpdateProductHandler
         {
             var newCategory = await _categoryRepo
                 .GetByIdAsync(request.Request.CategoryId.Value)
-                ?? throw new KeyNotFoundException("Category không tồn tại");
+                ?? throw new NotFoundException("Category không tồn tại");
 
             if (!newCategory.IsActive)
-                throw new InvalidOperationException(
+                throw new ConflictException(
                     "Không thể chuyển sản phẩm sang Category đang bị tắt");
 
             product.CategoryId = newCategory.Id;
@@ -68,7 +68,7 @@ public class UpdateProductHandler
         }
 
         if (!hasChange)
-            throw new InvalidOperationException("Không có dữ liệu nào để cập nhật");
+            throw new BadRequestException("Không có dữ liệu nào để cập nhật");
 
         product.UpdatedAt = DateTime.UtcNow;
 

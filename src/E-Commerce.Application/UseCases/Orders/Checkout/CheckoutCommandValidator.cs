@@ -25,5 +25,10 @@ public class CheckoutCommandValidator
             .NotEmpty()
             .WithMessage("Address is required")
             .MaximumLength(255);
+
+        RuleFor(x => x.Request.PaymentMethod)
+            .IsInEnum()
+            .WithMessage("Invalid payment method");
+
     }
 }

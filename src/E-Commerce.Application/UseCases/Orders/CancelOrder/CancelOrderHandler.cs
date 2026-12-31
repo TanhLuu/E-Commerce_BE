@@ -1,38 +1,30 @@
-﻿using MediatR;
-using E_Commerce.Domain.Enums;
+using E_Commerce.Application.Services;
 using E_Commerce.Domain.Interfaces;
+using MediatR;
 
 namespace E_Commerce.Application.UseCases.Orders.CancelOrder;
 
-public class CancelOrderHandler
-    : IRequestHandler<CancelOrderCommand>
+public class CancelOrderHandler : IRequestHandler<CancelOrderCommand>
 {
     private readonly IOrderRepository _orderRepository;
+    private readonly OrderPaymentService _orderPayments;
 
-    public CancelOrderHandler(IOrderRepository orderRepository)
+    public CancelOrderHandler(
+        IOrderRepository orderRepository,
+        OrderPaymentService orderPayments)
     {
         _orderRepository = orderRepository;
+        _orderPayments = orderPayments;
     }
 
-    public async Task Handle(
-        CancelOrderCommand request,
-        CancellationToken ct)
+    public async Task Handle(CancelOrderCommand request, CancellationToken ct)
     {
-        var order = await _orderRepository
-            .GetByIdAsync(request.OrderId)
-            ?? throw new Exception("Order not found");
+        var order = await _orderRepository.GetByIdAsync(request.OrderId);
 
-        if (order.Status == OrderStatus.Shipped ||
-            order.Status == OrderStatus.Delivered ||
-            order.Status == OrderStatus.Completed)
-        {
-            throw new Exception("Order cannot be cancelled at this stage");
-        }
+        if (order is null ||
+            (request.CustomerId is not null && order.CustomerId != request.CustomerId))
+            throw new NotFoundException("Order not found");
 
-        order.Status = OrderStatus.Cancelled;
-        order.UpdatedAt = DateTime.UtcNow;
-
-        _orderRepository.Update(order);
-        await _orderRepository.SaveChangesAsync();
+        await _orderPayments.CancelOrderAsync(order.Id, "Order cancelled", ct);
     }
 }

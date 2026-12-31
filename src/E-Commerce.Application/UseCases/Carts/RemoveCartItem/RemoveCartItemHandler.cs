@@ -19,11 +19,11 @@ public class RemoveCartItemHandler
     {
         var cart = await _cartRepository
             .GetByCustomerIdAsync(request.CustomerId, ct)
-            ?? throw new Exception("Cart not found");
+            ?? throw new NotFoundException("Cart not found");
 
         var item = cart.Items
             .FirstOrDefault(x => x.Id == request.CartItemId)
-            ?? throw new Exception("Cart item not found");
+            ?? throw new NotFoundException("Cart item not found");
 
         cart.Items.Remove(item);
         cart.UpdatedAt = DateTime.UtcNow;

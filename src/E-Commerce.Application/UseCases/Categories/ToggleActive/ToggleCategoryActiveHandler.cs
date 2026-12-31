@@ -22,7 +22,7 @@ public class ToggleCategoryActiveHandler
         CancellationToken ct)
     {
         var category = await _categoryRepo.GetByIdAsync(request.CategoryId)
-            ?? throw new KeyNotFoundException("Category không tồn tại");
+            ?? throw new NotFoundException("Category không tồn tại");
 
         category.IsActive = request.IsActive;
         category.UpdatedAt = DateTime.UtcNow;

@@ -1,4 +1,4 @@
-﻿using E_Commerce.Domain.Entities;
+using E_Commerce.Domain.Entities;
 using E_Commerce.Infrastructure.Identity;
 using E_Commerce.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
@@ -8,57 +8,45 @@ namespace E_Commerce.Infrastructure.Seed;
 
 public static class DbSeeder
 {
-    public static async Task SeedAsync(
+    private const int MinimumPasswordLength = 12;
+
+    /// <summary>
+    /// Creates the first administrator from configuration (SeedAdmin:Email, SeedAdmin:Password).
+    /// Nothing is created when they are not set, so there is never a well-known default account.
+    /// </summary>
+    public static async Task SeedAdminAsync(
         AppDbContext db,
+        string? email,
+        string? password,
         ILogger logger)
     {
-        // Ensure database is migrated
-        await db.Database.MigrateAsync();
+        if (await db.Users.AnyAsync(u => u.Role == "Admin"))
+            return;
 
-        await SeedAdminUserAsync(db, logger);
-    }
-
-    private static async Task SeedAdminUserAsync(
-        AppDbContext db,
-        ILogger logger)
-    {
-        const string adminEmailPlain = "admin@system.com";
-        const string adminPasswordPlain = "Admin987123@";
-
-        // Deterministic encryption for lookup
-        var encryptedEmail =
-            EncryptionHelper.EncryptDeterministic(adminEmailPlain);
-
-        var exists = await db.Users
-            .AnyAsync(u => u.Email == encryptedEmail);
-
-        if (exists)
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
-            logger.LogInformation("Admin account already exists. Skipping seed.");
+            logger.LogWarning(
+                "There is no administrator yet. Set SeedAdmin:Email and SeedAdmin:Password to create one.");
             return;
         }
 
-        logger.LogInformation("Seeding default admin account...");
+        if (password.Length < MinimumPasswordLength)
+            throw new InvalidOperationException(
+                $"SeedAdmin:Password must have at least {MinimumPasswordLength} characters.");
 
-        var admin = new User
+        db.Users.Add(new User
         {
             Id = Guid.NewGuid(),
-
-            Email = encryptedEmail,
-            Password = BCrypt.Net.BCrypt.HashPassword(adminPasswordPlain),
-
+            Email = EncryptionHelper.EncryptDeterministic(email),
+            Password = BCrypt.Net.BCrypt.HashPassword(password),
             FullName = EncryptionHelper.Encrypt("System Administrator"),
             Role = "Admin",
-
-            IsActive = true, 
-
+            IsActive = true,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
-        };
+        });
 
-        db.Users.Add(admin);
         await db.SaveChangesAsync();
-
-        logger.LogInformation("Admin account created successfully.");
+        logger.LogInformation("Administrator account created.");
     }
 }

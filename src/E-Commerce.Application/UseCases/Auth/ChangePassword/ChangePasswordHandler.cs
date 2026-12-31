@@ -27,7 +27,7 @@ public class ChangePasswordHandler
 
         if (!BCrypt.Net.BCrypt.Verify(
             request.CurrentPassword, user.Password))
-            throw new UnauthorizedAccessException("Mật khẩu hiện tại không đúng");
+            throw new BadRequestException("Mật khẩu hiện tại không đúng");
 
         user.Password = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
         _userRepo.UpdatePasswordOnly(user);

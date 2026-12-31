@@ -16,7 +16,7 @@ public class UpdateProductImageHandler
     public async Task Handle(UpdateProductImageCommand request, CancellationToken ct)
     {
         var image = await _repo.FindByIdAsync(request.ImageId, ct)
-            ?? throw new KeyNotFoundException("Image không tồn tại");
+            ?? throw new NotFoundException("Image không tồn tại");
 
         var images = await _repo
             .GetByProductIdAsync(image.ProductId, ct);
@@ -35,7 +35,7 @@ public class UpdateProductImageHandler
             var primaryCount = images.Count(x => x.IsPrimary);
 
             if (image.IsPrimary && primaryCount == 1)
-                throw new InvalidOperationException(
+                throw new ConflictException(
                     "Product phải có ít nhất 1 ảnh primary");
 
             image.IsPrimary = false;

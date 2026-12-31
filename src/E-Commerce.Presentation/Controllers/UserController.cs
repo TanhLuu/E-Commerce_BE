@@ -2,11 +2,13 @@
 using E_Commerce.Application.Models.Users.UpdateUser;
 using E_Commerce.Application.UseCases.Users.CreateUser;
 using E_Commerce.Application.UseCases.Users.ReadAllUser;
+using E_Commerce.Application.UseCases.Users.ReadMyProfile;
 using E_Commerce.Application.UseCases.Users.ToggleActive;
 using E_Commerce.Application.UseCases.Users.UpdateUser;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 
 namespace E_Commerce.Presentation.Controllers;
@@ -31,6 +33,7 @@ public class UserController : ControllerBase
     /// Password will be auto-generated and sent via email.
     /// </summary>
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("register")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -59,28 +62,17 @@ public class UserController : ControllerBase
     public async Task<IActionResult> CreateStaff(
     [FromBody] CreateUserRequest request)
     {
-        try
-        {
-            var creatorId = Guid.Parse(
-                User.FindFirst(
-                    System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
+        var creatorId = Guid.Parse(
+            User.FindFirst(
+                System.Security.Claims.ClaimTypes.NameIdentifier)!.Value);
 
-            await _mediator.Send(
-                new CreateUserCommand(
-                    creatorId,
-                    request.Email,
-                    request.FullName));
+        await _mediator.Send(
+            new CreateUserCommand(
+                creatorId,
+                request.Email,
+                request.FullName));
 
-            return StatusCode(StatusCodes.Status201Created);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Forbid(ex.Message);
-        }
+        return StatusCode(StatusCodes.Status201Created);
     }
 
     /// <summary>
@@ -158,5 +150,27 @@ public class UserController : ControllerBase
 
         return NoContent();
     }
+
+
+    /// <summary>
+    /// Get my own profile
+    /// </summary>
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<IActionResult> GetMyProfile()
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
+
+        if (userIdClaim == null)
+            return Unauthorized("Token không hợp lệ");
+
+        var userId = Guid.Parse(userIdClaim.Value);
+
+        var result = await _mediator.Send(
+            new ReadMyProfileQuery(userId));
+
+        return Ok(result);
+    }
+
 
 }

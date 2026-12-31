@@ -35,48 +35,37 @@ public class CheckoutHandler
         {
             var cart = await _cartRepository
                 .GetByCustomerIdAsync(request.CustomerId, ct)
-                ?? throw new Exception("Cart not found");
+                ?? throw new NotFoundException("Cart not found");
 
-            // 🔥 CHỈ LẤY ITEM ĐƯỢC CHỌN
             var selectedItems = cart.Items
                 .Where(x => x.IsSelected)
                 .ToList();
 
             if (!selectedItems.Any())
-                throw new Exception("No items selected for checkout");
+                throw new BadRequestException("No items selected for checkout");
 
-            // 🔥 VALIDATE STOCK
-            foreach (var item in selectedItems)
-            {
-                var product = await _productRepository
-                    .GetActiveByIdAsync(item.ProductId)
-                    ?? throw new Exception("Product not found");
-
-                if (product.Stock < item.Quantity)
-                    throw new Exception(
-                        $"Product '{product.Name}' is out of stock");
-            }
-
-            // 🔥 CREATE ORDER
+            // ================= CREATE ORDER =================
             var order = new Order
             {
                 Id = Guid.NewGuid(),
                 CustomerId = request.CustomerId,
-                Status = OrderStatus.AwaitingPayment,
+                Status = OrderStatus.Pending, // 🔥 MẶC ĐỊNH
                 Address = request.Request.Address,
                 PhoneNumber = request.Request.PhoneNumber,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
 
-            foreach (var item in selectedItems)
+            // Same order for every checkout, so two of them cannot deadlock on product rows.
+            foreach (var item in selectedItems.OrderBy(x => x.ProductId))
             {
                 var product = await _productRepository
-                    .GetByIdAsync(item.ProductId)
-                    ?? throw new Exception("Product not found");
+                    .GetActiveByIdAsync(item.ProductId)
+                    ?? throw new NotFoundException("Product not found");
 
-                product.Stock -= item.Quantity;
-                _productRepository.Update(product);
+                if (!await _productRepository.TryDecreaseStockAsync(product.Id, item.Quantity, ct))
+                    throw new ConflictException(
+                        $"Product '{product.Name}' is out of stock");
 
                 order.Items.Add(new OrderItem
                 {
@@ -92,17 +81,13 @@ public class CheckoutHandler
 
             await _orderRepository.AddAsync(order);
 
-            // 🔥 REMOVE CHỈ ITEM ĐÃ CHECKOUT
+            // ================= REMOVE CHECKED ITEMS =================
             foreach (var item in selectedItems)
             {
                 cart.Items.Remove(item);
             }
 
             cart.UpdatedAt = DateTime.UtcNow;
-
-            await _productRepository.SaveChangesAsync();
-            await _orderRepository.SaveChangesAsync();
-            await _cartRepository.SaveChangesAsync(ct);
 
             await _unitOfWork.CommitAsync(ct);
 

@@ -1,4 +1,5 @@
-﻿using MediatR;
+﻿using E_Commerce.Domain.Enums;
+using MediatR;
 using E_Commerce.Domain.Interfaces;
 
 namespace E_Commerce.Application.UseCases.Auth.ResetPassword;
@@ -21,14 +22,14 @@ public class ResetPasswordHandler : IRequestHandler<ResetPasswordCommand>
     CancellationToken ct)
     {
         var tokenEntity =
-            await _tokenRepo.GetRefreshTokenAsync(request.Token, ct);
+            await _tokenRepo.GetActiveTokenAsync(request.Token, AuthTokenType.PasswordReset, ct);
 
         if (tokenEntity == null ||
             tokenEntity.RefreshTokenExpiresAt < DateTime.UtcNow)
-            throw new UnauthorizedAccessException("Reset token không hợp lệ");
+            throw new BadRequestException("Reset token không hợp lệ");
 
         var user = tokenEntity.User
-            ?? throw new UnauthorizedAccessException();
+            ?? throw new BadRequestException("Reset token không hợp lệ");
 
         // 🔐 Update password
         user.Password = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);

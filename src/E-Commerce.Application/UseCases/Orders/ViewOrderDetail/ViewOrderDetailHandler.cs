@@ -20,7 +20,10 @@ public class ViewOrderDetailHandler
     {
         var order = await _orderRepository
             .GetByIdAsync(request.OrderId)
-            ?? throw new Exception("Order not found");
+            ?? throw new NotFoundException("Order not found");
+
+        if (request.CustomerId is not null && order.CustomerId != request.CustomerId)
+            throw new NotFoundException("Order not found");
 
         return new OrderDetailResponse
         {
@@ -32,6 +35,7 @@ public class ViewOrderDetailHandler
             CreatedAt = order.CreatedAt,
             Items = order.Items.Select(x => new OrderItemResponse
             {
+                OrderItemId = x.Id,
                 ProductId = x.ProductId,
                 ProductName = x.Product.Name,
                 Price = x.Price,

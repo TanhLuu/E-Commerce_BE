@@ -22,7 +22,7 @@ public class CreateProductImageHandler
     public async Task Handle(CreateProductImageCommand request, CancellationToken ct)
     {
         var product = await _productRepo.GetByIdAsync(request.Request.ProductId)
-            ?? throw new KeyNotFoundException("Product không tồn tại");
+            ?? throw new NotFoundException("Product không tồn tại");
 
         // Nếu là ảnh chính → bỏ primary cũ
         if (request.Request.IsPrimary)

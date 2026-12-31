@@ -61,7 +61,26 @@ public class ProductRepository : IProductRepository
         => await _db.Products.AddAsync(product);
 
     public void Update(Product product)
-        => _db.Products.Update(product);
+    {
+        if (_db.Entry(product).State == EntityState.Detached)
+            _db.Entry(product).State = EntityState.Modified;
+    }
+
+    public async Task<bool> TryDecreaseStockAsync(
+        Guid productId, int quantity, CancellationToken ct = default)
+        => await _db.Products
+            .Where(x => x.Id == productId && x.IsActive && x.Stock >= quantity)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.Stock, x => x.Stock - quantity)
+                .SetProperty(x => x.UpdatedAt, DateTime.UtcNow), ct) == 1;
+
+    public Task IncreaseStockAsync(
+        Guid productId, int quantity, CancellationToken ct = default)
+        => _db.Products
+            .Where(x => x.Id == productId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.Stock, x => x.Stock + quantity)
+                .SetProperty(x => x.UpdatedAt, DateTime.UtcNow), ct);
 
     // ❌ HARD DELETE (ADMIN ONLY)
     public void Remove(Product product)

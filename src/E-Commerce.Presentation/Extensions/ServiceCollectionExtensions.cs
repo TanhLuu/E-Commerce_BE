@@ -1,21 +1,29 @@
-﻿using E_Commerce.Application;
+using E_Commerce.Application.Common.Options;
+using E_Commerce.Application;
+using E_Commerce.Application.Interfaces;
+using E_Commerce.Application.Services;
 using E_Commerce.Domain.Interfaces;
 using E_Commerce.Infrastructure.Identity;
 using E_Commerce.Infrastructure.Jobs;
 using E_Commerce.Infrastructure.Repositories;
 using E_Commerce.Infrastructure.Security;
 using E_Commerce.Infrastructure.Services;
+using E_Commerce.Infrastructure.Services.Payments;
+using E_Commerce.Presentation.SignalR;
 using FluentValidation;
-using FluentValidation.AspNetCore;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using PayOS;
 using System;
-using System.Text;
 using System.Security.Claims;
+using System.Text;
+
+
 
 namespace E_Commerce.Presentation.Extensions
 {
@@ -28,14 +36,11 @@ namespace E_Commerce.Presentation.Extensions
             // =====================================================
             // DATABASE – POSTGRESQL
             // =====================================================
-            if (!Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")?.Equals("Testing") ?? true)
-            {
-                services.AddDbContext<AppDbContext>(options =>
-                    options.UseNpgsql(
-                        config.GetConnectionString("DefaultConnection"),
-                        b => b.MigrationsAssembly("E-Commerce.Infrastructure")
-                    ));
-            }
+            services.AddDbContext<AppDbContext>(options =>
+                options.UseNpgsql(
+                    config.GetConnectionString("DefaultConnection"),
+                    b => b.MigrationsAssembly("E-Commerce.Infrastructure")
+                ));
 
             // =====================================================
             // ENCRYPTION
@@ -54,6 +59,11 @@ namespace E_Commerce.Presentation.Extensions
 
             var jwtSettings = config.GetSection("Jwt").Get<JwtSettings>()
                 ?? throw new InvalidOperationException("Jwt settings are not configured.");
+
+            // HMAC-SHA256 needs a key of at least 256 bits.
+            if (Encoding.UTF8.GetByteCount(jwtSettings.SecretKey ?? string.Empty) < 32)
+                throw new InvalidOperationException(
+                    "Jwt:SecretKey must be configured with at least 32 characters.");
 
             // =====================================================
             // AUTHENTICATION (JWT)
@@ -74,7 +84,7 @@ namespace E_Commerce.Presentation.Extensions
             ValidAudience = jwtSettings.Audience,
 
             IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(jwtSettings.SecretKey)
+                Encoding.UTF8.GetBytes(jwtSettings.SecretKey!)
             ),
 
             ClockSkew = TimeSpan.FromSeconds(30),
@@ -82,7 +92,52 @@ namespace E_Commerce.Presentation.Extensions
             NameClaimType = ClaimTypes.NameIdentifier,
             RoleClaimType = "role"
         };
+
+        // 🔥🔥🔥 FIX QUAN TRỌNG NHẤT CHO SIGNALR
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+
+                var path = context.HttpContext.Request.Path;
+
+                if (!string.IsNullOrEmpty(accessToken) &&
+                    path.StartsWithSegments("/hubs/chat"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
     });
+
+            // =====================================================
+            // PAYOS (PAYMENT GATEWAY)
+            // =====================================================
+            services.Configure<PayOS.PayOSOptions>(
+                config.GetSection("PayOS"));
+
+            services.AddSingleton(sp =>
+            {
+                var options = sp
+                    .GetRequiredService<IOptions<PayOS.PayOSOptions>>()
+                    .Value;
+
+                if (string.IsNullOrWhiteSpace(options.ClientId) ||
+                    string.IsNullOrWhiteSpace(options.ApiKey) ||
+                    string.IsNullOrWhiteSpace(options.ChecksumKey))
+                {
+                    throw new InvalidOperationException(
+                        "PayOS configuration is missing.");
+                }
+
+                return new PayOSClient(options);
+            });
+
+            // Domain abstraction → Infrastructure implementation
+            services.AddScoped<IPaymentGateway, PayOSPaymentGateway>();
 
 
             services.AddAuthorization();
@@ -103,10 +158,19 @@ namespace E_Commerce.Presentation.Extensions
             services.AddScoped<IPaymentRepository, PaymentRepository>();
             services.AddScoped<IProductImageRepository, ProductImageRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
+            services.AddScoped<IConversationRepository, ConversationRepository>();
+            services.AddScoped<IChatRealtimeNotifier, ChatRealtimeNotifier>();
+            services.AddScoped<ChatService>();
+            services.AddScoped<OrderPaymentService>();
+
+
 
             // =====================================================
             // APPLICATION SERVICES
             // =====================================================
+services.AddSingleton(
+                config.GetSection(FrontendOptions.SectionName).Get<FrontendOptions>()
+                    ?? new FrontendOptions());
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IEmailService, EmailService>();
 
@@ -114,6 +178,12 @@ namespace E_Commerce.Presentation.Extensions
             // BACKGROUND JOBS
             // =====================================================
             services.AddHostedService<AuthTokenCleanupJob>();
+            services.AddHostedService<PaymentCleanupService>();
+            services.AddSingleton<OnlineUserTracker>();
+
+            services.AddScoped<IOnlineStaffProvider, OnlineStaffProvider>();
+            services.AddScoped<IConversationRealtimeNotifier, ConversationRealtimeNotifier>();
+
 
             return services;
         }

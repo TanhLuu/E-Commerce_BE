@@ -1,5 +1,5 @@
-﻿using E_Commerce.Domain.Entities;
-using E_Commerce.Domain.Enums;
+﻿// Infrastructure/Configurations/PaymentConfiguration.cs
+using E_Commerce.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -17,28 +17,23 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
                .HasPrecision(15, 2)
                .IsRequired();
 
-        builder.Property(x => x.Currency)
-               .HasMaxLength(10)
-               .IsRequired();
-
-        // 🔥 ENUM → STRING (không dùng enum ở DB)
         builder.Property(x => x.Method)
                .HasConversion<string>()
-               .HasMaxLength(50)
                .IsRequired();
 
         builder.Property(x => x.Status)
                .HasConversion<string>()
-               .HasMaxLength(50)
                .IsRequired();
 
-        builder.Property(x => x.ProviderTransactionId)
-               .HasMaxLength(255);
+        builder.Property(x => x.OrderCode)
+               .IsRequired();
+
+        builder.HasIndex(x => x.OrderCode).IsUnique();
 
         builder.Property(x => x.CreatedAt)
                .HasColumnType("timestamp with time zone");
 
-        builder.Property(x => x.PaidAt)
+        builder.Property(x => x.ExpiredAt)
                .HasColumnType("timestamp with time zone");
 
         builder.HasOne(x => x.Order)

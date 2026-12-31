@@ -7,10 +7,12 @@ public class Review
     public Guid ProductId { get; set; }
     public Guid OrderItemId { get; set; }
     public int Rating { get; set; }
-    public string? Comment { get; set; }
-    public DateTime CreatedAt { get; set; }
-
-    public User Customer { get; set; } = null!;
-    public Product Product { get; set; } = null!;
-    public OrderItem OrderItem { get; set; } = null!;
+    public string? Comment { get; set; } // 🔥 ADMIN REPLY
+    public string? AdminReply { get; set; } 
+    public Guid? RepliedByAdminId { get; set; } 
+    public DateTime? RepliedAt { get; set; } 
+    public DateTime CreatedAt { get; set; } 
+    public User Customer { get; set; } = null!; 
+    public Product Product { get; set; } = null!; 
+    public OrderItem OrderItem { get; set; } = null!; 
 }

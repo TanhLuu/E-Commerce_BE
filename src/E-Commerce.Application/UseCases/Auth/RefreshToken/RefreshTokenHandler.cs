@@ -1,4 +1,5 @@
-﻿using MediatR;
+﻿using E_Commerce.Domain.Enums;
+using MediatR;
 using E_Commerce.Application.Models.Auth.RefreshToken;
 using E_Commerce.Domain.Entities;
 using E_Commerce.Domain.Interfaces;
@@ -27,7 +28,7 @@ public class RefreshTokenHandler
         CancellationToken cancellationToken)
     {
         var oldToken = await _authTokenRepository
-            .GetRefreshTokenAsync(request.RefreshToken, cancellationToken);
+            .GetActiveTokenAsync(request.RefreshToken, AuthTokenType.Refresh, cancellationToken);
 
         if (oldToken == null ||
             oldToken.IsRevoked ||

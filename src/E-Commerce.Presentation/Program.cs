@@ -2,36 +2,53 @@
 using E_Commerce.Infrastructure.Identity;
 using E_Commerce.Infrastructure.Seed;
 using E_Commerce.Presentation.Extensions;
-using E_Commerce.Presentation.Middlewares;
 using E_Commerce.Presentation.Hubs;
+using E_Commerce.Presentation.Middlewares;
+using E_Commerce.Presentation.SignalR;
 using FluentValidation;
 using MediatR;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
+using System.Threading.RateLimiting;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
 // =====================================================
-// CONFIGURATION – LOAD SECRETS
+// CONFIGURATION – LOAD SECRETS SAFELY
 // =====================================================
-builder.Configuration
-    .AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
+// Local file for development (ignored by git). Elsewhere use environment variables.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration
+        .AddJsonFile("appsettings.Secrets.json", optional: true, reloadOnChange: true);
+}
 
 // =====================================================
-// REGISTER SERVICES (INFRA + APP)
+// NETWORKING – OPTIONAL IPV4 PREFERENCE
+// =====================================================
+var disableIpv6 = builder.Configuration.GetValue<bool?>("Networking:DisableIPv6") ?? true;
+if (disableIpv6)
+{
+    AppContext.SetSwitch("System.Net.DisableIPv6", true);
+}
+
+// =====================================================
+// REGISTER SERVICES
 // =====================================================
 builder.Services.AddAppServices(builder.Configuration);
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IUserIdProvider, NameIdentifierUserIdProvider>();
 
 // =====================================================
 // MEDIATR + FLUENT VALIDATION
 // =====================================================
 builder.Services.AddMediatR(cfg =>
-    cfg.RegisterServicesFromAssembly(
-        typeof(ApplicationAssemblyMarker).Assembly));
+    cfg.RegisterServicesFromAssembly(typeof(ApplicationAssemblyMarker).Assembly));
 
-builder.Services.AddValidatorsFromAssembly(
-    typeof(ApplicationAssemblyMarker).Assembly);
+builder.Services.AddValidatorsFromAssembly(typeof(ApplicationAssemblyMarker).Assembly);
 
 builder.Services.AddTransient(
     typeof(IPipelineBehavior<,>),
@@ -39,31 +56,48 @@ builder.Services.AddTransient(
 );
 
 // =====================================================
-// SIGNALR
+// CORS (ONLY ONE – SIGNALR COMPATIBLE)
 // =====================================================
-builder.Services.AddSignalR();
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>() ?? Array.Empty<string>();
 
-// =====================================================
-// CORS (FIX FOR BROWSER + SIGNALR)
-// =====================================================
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
+    options.AddPolicy("AllowFrontend", policy =>
+    {
         policy
+            .WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
-            .AllowCredentials()
-            .SetIsOriginAllowed(_ => true));
+            .AllowCredentials();
+    });
 });
 
 // =====================================================
 // CONTROLLERS
 // =====================================================
-builder.Services.AddControllers();
-
-builder.Services.Configure<ApiBehaviorOptions>(options =>
+builder.Services.AddControllers(options =>
 {
-    options.SuppressModelStateInvalidFilter = true;
+    // FluentValidation reports missing fields with its own messages.
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+});
+
+// =====================================================
+// RATE LIMITING – PASSWORD GUESSING AND EMAIL FLOODING
+// =====================================================
+var authRequestsPerMinute = builder.Configuration.GetValue("RateLimiting:AuthPerMinute", 10);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = authRequestsPerMinute,
+            Window = TimeSpan.FromMinutes(1)
+        }));
 });
 
 // =====================================================
@@ -106,7 +140,6 @@ var app = builder.Build();
 // =====================================================
 // AUTO MIGRATION + SEED
 // =====================================================
-if (!app.Environment.IsEnvironment("Testing"))
 {
     using var scope = app.Services.CreateScope();
 
@@ -115,38 +148,41 @@ if (!app.Environment.IsEnvironment("Testing"))
         .GetRequiredService<ILoggerFactory>()
         .CreateLogger("DbSeeder");
 
-    db.Database.Migrate();
-    await DbSeeder.SeedAsync(db, logger);
+    await db.Database.MigrateAsync();
+    await DbSeeder.SeedAdminAsync(
+        db,
+        app.Configuration["SeedAdmin:Email"],
+        app.Configuration["SeedAdmin:Password"],
+        logger);
 }
+// =====================================================
+// PIPELINE (ORDER IS CRITICAL)
+// =====================================================
 
-// =====================================================
-// PIPELINE
-// =====================================================
-app.UseSwagger();
-app.UseSwaggerUI(c =>
+if (app.Environment.IsDevelopment())
 {
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "E-Commerce API v1");
-    c.RoutePrefix = "swagger";
-});
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "E-Commerce API v1");
+        c.RoutePrefix = "swagger";
+    });
+}
 
 app.UseRouting();
 
-app.UseCors("AllowAll");
+app.UseCors("AllowFrontend");
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<ChatHub>("/hubs/chat");
 
-// =====================================================
-// SIGNALR HUB
-// =====================================================
-app.MapHub<ChatHub>("/chat");
-
-// =====================================================
 app.Run();
 
-// Required for integration testing
 public partial class Program { }
